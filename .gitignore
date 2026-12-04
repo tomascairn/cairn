@@ -1,0 +1,19 @@
+# build products
+*.exe
+*.exe~
+/cairn
+/cairn-anchor
+/cairn-dev
+
+# local chains and test scratch
+.dev/
+.anchor/
+.cgtest*/
+.final/
+.persist/
+.pq/
+.v2test/
+blockchain/testdbs/
+
+# tooling
+__pycache__/

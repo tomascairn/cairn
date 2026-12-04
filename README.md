@@ -1,0 +1,79 @@
+Cairn 0.2.0
+===========
+
+Cairn is a proof-of-work chain with a block subsidy that never ends. Bitcoin's
+subsidy halves every four years until it reaches zero, and from then on miners
+are paid by fees alone. Cairn's decays continuously to a floor of 2 CRN per block
+and stays there: the supply has no cap, and the security budget has no term.
+
+Every output is spendable only with two signatures over the same digest, one from
+an elliptic-curve key and one from a lattice key. Breaking either scheme alone
+does not move a coin. A hybrid spend - one input, one output, one signature of each kind -
+weighs 1,438 virtual bytes.
+
+There is no premine, no sale, no foundation and no roadmap. The first block pays
+fifty coins to a program no key is known for.
+
+Consensus is what this code does. `docs/cairn.pdf` describes it.
+
+Running
+-------
+
+Go 1.26.10 or newer.
+
+    go build -o cairn .
+    go build -o cairn-anchor ./cmd/cairn-anchor
+
+Mining
+------
+
+Two things about this are easy to get wrong, and neither one says anything when
+it fails. The miner does not produce a block unless the node has at least one
+peer, and `--miningaddr` on its own does nothing: `--generate` is what starts it.
+
+So the shortest path is the script:
+
+    scripts/devnet.sh
+
+It starts two nodes on this machine, mines, and prints the height, the difficulty
+at two blocks, and the coins the mining key owns. Seconds, not minutes. Expect it
+to overshoot whatever height you ask for: the development chain starts at an easy
+proof-of-work limit, so the first couple of hundred blocks arrive almost at once
+before the difficulty settles.
+
+To mine on the live chain instead, make a key and give the node a peer:
+
+    ./cairn-anchor keygen -out key.json -net cairn
+    ./cairn --cairn --datadir=D:/cairn --generate --miningaddr=<the address above>
+
+There is no public peer for the live chain. It was re-genesised on 2026-12-03 and
+nothing is mining it yet, so until someone runs a node with `--listen` there is
+nothing to connect to. The development chain is the one to run.
+
+Verifying
+---------
+
+The genesis block is the one block that no node validates, so it is checked by a
+program that re-derives it from the transaction it stores:
+
+    go run ./cmd/genbuild
+
+It prints both networks' genesis blocks and exits non-zero if a merkle root does
+not match, if a block does not meet the target it claims, or if the hash differs
+from the one in `chaincfg`. The live chain starts at
+
+    00000000e1f3d9259b41bea8ea11c45fd0f4eda9afee932ed1e7815438fa30f7
+
+Two builds of this revision, one on Windows/amd64 and one on Ubuntu/amd64 under
+WSL2, independently produce that hash and the development chain's
+`06f3f3836c7cb1006720fdcd66b4b2f549808e639219bf4c7a2db5a58ce0712f`.
+
+The hybrid spending rule has its own tests:
+
+    go test ./blockchain/ ./cmd/...
+
+License
+-------
+
+ISC, inherited from btcd, which is the code this is forked from. Cairn's own files
+carry the same terms. The full text is in `LICENSE`.

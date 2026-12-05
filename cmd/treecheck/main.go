@@ -9,6 +9,7 @@
 //	-text     no file in the tree contains Chinese characters
 //	-pdfs     the only PDF in the tree is docs/cairn.pdf, and no name says zh
 //	-mirrors  no build step names a country-specific module mirror
+//	-paths    no file names a machine-local path, like the author's own drive
 //
 // The tree it walks is the working tree minus VCS and scratch directories, so
 // running it in a clone and running it here agree.
@@ -73,6 +74,18 @@ func mirrorNeedles() []string {
 	}
 }
 
+// localPathNeedles are the ways one build machine's own paths leak into a file
+// that then ships. These are specific drives, not generic paths: /home or /usr
+// exist on every machine, /d/Projects exists on exactly one.
+func localPathNeedles() []string {
+	bs := "\\"
+	return []string{
+		"/d/Projects", "/c/Users",
+		"D:" + "/Projects", "C:" + "/Users",
+		"D:" + bs + "Projects", "C:" + bs + "Users",
+	}
+}
+
 type finding struct {
 	path string
 	why  string
@@ -108,10 +121,11 @@ func main() {
 	doText := flag.Bool("text", false, "fail if any text file contains CJK characters")
 	doPDFs := flag.Bool("pdfs", false, "fail if the tree carries a PDF other than "+allowedPDF)
 	doMirrors := flag.Bool("mirrors", false, "fail if any file names a country-specific module mirror")
+	doPaths := flag.Bool("paths", false, "fail if any file names a machine-local path")
 	flag.Parse()
 
-	if !*doText && !*doPDFs && !*doMirrors {
-		*doText, *doPDFs, *doMirrors = true, true, true
+	if !*doText && !*doPDFs && !*doMirrors && !*doPaths {
+		*doText, *doPDFs, *doMirrors, *doPaths = true, true, true, true
 	}
 
 	files, err := walk(".")
@@ -121,10 +135,12 @@ func main() {
 	}
 
 	var (
-		texts   []finding
-		pdfs    []finding
-		mirrors []finding
-		needles = mirrorNeedles()
+		texts       []finding
+		pdfs        []finding
+		mirrors     []finding
+		paths       []finding
+		needles     = mirrorNeedles()
+		pathNeedles = localPathNeedles()
 	)
 
 	for _, rel := range files {
@@ -175,6 +191,15 @@ func main() {
 				}
 			}
 		}
+
+		if *doPaths && !strings.HasPrefix(rel, "cmd/treecheck/") {
+			for _, needle := range pathNeedles {
+				if strings.Contains(s, needle) {
+					paths = append(paths, finding{rel, "names a machine-local path " + needle})
+					break
+				}
+			}
+		}
 	}
 
 	failed := false
@@ -194,10 +219,13 @@ func main() {
 	if *doMirrors {
 		report("mirror", mirrors)
 	}
+	if *doPaths {
+		report("machine path", paths)
+	}
 
 	if failed {
 		fmt.Fprintln(os.Stderr, "the tree carries something that must not ship")
 		os.Exit(1)
 	}
-	fmt.Printf("clean: %d files, no Chinese text, one English PDF, no country mirrors\n", len(files))
+	fmt.Printf("clean: %d files, no Chinese text, one English PDF, no country mirrors, no machine paths\n", len(files))
 }

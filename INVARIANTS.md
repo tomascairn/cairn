@@ -24,6 +24,7 @@ Each row is one property. The command column is what `check.sh` runs.
 | 13 | A clean machine can bring up two nodes, mine blocks and agree on the height | `scripts/devnet.sh -b 10` |
 | 14 | No file in the tree contains Chinese characters, and the only PDF is the English paper | `go run ./cmd/treecheck -text -pdfs` |
 | 15 | No build step names a country-specific module mirror | `go run ./cmd/treecheck -mirrors` |
+| 16 | No build script names the machine it was written on | `go run ./cmd/treecheck -paths` |
 
 ## How a new property enters
 

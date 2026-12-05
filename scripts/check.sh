@@ -78,6 +78,8 @@ check "14. the tree carries no Chinese text and no Chinese PDF" \
 	"$GO" run ./cmd/treecheck -text -pdfs
 check "15. no build step names a country-specific module mirror" \
 	"$GO" run ./cmd/treecheck -mirrors
+check "16. no build script names the machine it was written on" \
+	"$GO" run ./cmd/treecheck -paths
 
 echo
 echo "PASS $PASS  FAIL $FAIL"

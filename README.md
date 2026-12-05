@@ -1,4 +1,4 @@
-Cairn 0.2.0
+Cairn 0.2.1
 ===========
 
 Cairn is a proof-of-work chain with a block subsidy that never ends. Bitcoin's
@@ -16,10 +16,25 @@ fifty coins to a program no key is known for.
 
 Consensus is what this code does. `docs/cairn.pdf` describes it.
 
-Running
--------
+Getting the code
+----------------
 
-Go 1.26.10 or newer.
+    git clone https://github.com/tomascairn/cairn.git
+    cd cairn
+
+or download the source tarball attached to the release and unpack it. Either way
+you get this README, the paper in `docs/cairn.pdf`, and the source.
+
+Requirements
+------------
+
+Go 1.26.10 or newer, and a shell that provides `bash`, `curl` and `python3` - the
+scripts use all three. On macOS and Linux these are already present. On Windows,
+run the scripts from Git Bash or WSL, not PowerShell. `git` is only needed for the
+clone above.
+
+Building
+--------
 
     go build -o cairn .
     go build -o cairn-anchor ./cmd/cairn-anchor
@@ -41,10 +56,22 @@ to overshoot whatever height you ask for: the development chain starts at an eas
 proof-of-work limit, so the first couple of hundred blocks arrive almost at once
 before the difficulty settles.
 
+A successful run ends in a way you can check by eye:
+
+    height    NNN
+    ...
+    peer height NNN (should match the miner)
+
+The two heights are the same number, and `spendable outputs for the mining
+address:` is greater than zero. If instead the script prints `stalled at height`,
+`the miner node never answered`, or a peer height that differs from the miner's,
+something on this machine is in the way - a port already in use, or a node from an
+earlier run still answering - and the logs it names are where to look.
+
 To mine on the live chain instead, make a key and give the node a peer:
 
     ./cairn-anchor keygen -out key.json -net cairn
-    ./cairn --cairn --datadir=D:/cairn --generate --miningaddr=<the address above>
+    ./cairn --cairn --datadir=~/cairn --generate --miningaddr=<the address above>
 
 There is no public peer for the live chain. It was re-genesised on 2026-12-03 and
 nothing is mining it yet, so until someone runs a node with `--listen` there is

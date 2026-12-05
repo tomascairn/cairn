@@ -23,7 +23,7 @@
 set -euo pipefail
 
 SRC=${CAIRN_SRC:-$(cd "$(dirname "$0")/.." && pwd)}
-GO=${GO:-/d/Projects/cairn/tools/go/bin/go}
+GO=${GO:-go}
 export GOPROXY=${GOPROXY:-https://proxy.golang.org,direct}
 export GOFLAGS=${GOFLAGS:--mod=mod}
 

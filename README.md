@@ -1,4 +1,4 @@
-Cairn 0.2.2
+Cairn 0.2.3
 ===========
 
 Cairn is a proof-of-work chain with a block subsidy that never ends. Bitcoin's
@@ -32,6 +32,11 @@ Go 1.26.10 or newer, and a shell that provides `bash`, `curl` and `python3` - th
 scripts use all three. On macOS and Linux these are already present. On Windows,
 run the scripts from Git Bash or WSL, not PowerShell. `git` is only needed for the
 clone above.
+
+The first build downloads the module dependencies from the Go module proxy, so it
+needs a network path to that proxy. If the `go: downloading` lines stop advancing,
+your network cannot reach `proxy.golang.org`; set `GOPROXY` to a mirror you can
+reach and run the script again - it keeps a `GOPROXY` already in your environment.
 
 Building
 --------
@@ -98,6 +103,13 @@ WSL2, independently produce that hash and the development chain's
 The hybrid spending rule has its own tests:
 
     go test ./blockchain/ ./cmd/...
+
+Every promise above is also a failing command. `scripts/check.sh` runs them all -
+re-derives the genesis, mines a clean chain, checks the subsidy and difficulty
+rules against the reference, asserts no money or byte arithmetic goes through
+`float64`, and scans the tree for text and paths that must not ship. It needs
+only `go` and a shell, and it ends in `PASS 17  FAIL 0`. `INVARIANTS.md` lists
+what each check asserts.
 
 License
 -------

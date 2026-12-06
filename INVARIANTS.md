@@ -21,11 +21,11 @@ Each row is one property. The command column is what `check.sh` runs.
 | 10 | A hybrid spend costs the 1,438 vB the README quotes | `go test ./cmd/cairn-dev -run TestOneInOneOutIs1438` |
 | 11 | A commitment receipt carries its payload and every proof folds back to its root | `go test ./cmd/cairn-dev -run 'TestReceiptCarriesPayloadAndProves\|TestReceiptRejectsChangedFile'` |
 | 12 | Amounts are parsed as decimal text and never lose a unit through float64 | `go test ./cmd/cairn-dev -run TestSelectCoinsIsExact`, `go test ./cmd/internal/amount` |
-| 13 | A clean machine can bring up two nodes, mine blocks and agree on the height | `scripts/devnet.sh -b 10` |
+| 13 | A clean machine can bring up two nodes, mine blocks and agree on the height | `go run ./cmd/cairn-local -b 10` |
 | 14 | No file in the tree contains Chinese characters, and the only PDF is the English paper | `go run ./cmd/treecheck -text -pdfs` |
 | 15 | No build step names a country-specific module mirror | `go run ./cmd/treecheck -mirrors` |
 | 16 | No build script names the machine it was written on | `go run ./cmd/treecheck -paths` |
-| 17 | The devnet script guards every Windows-only tool behind a platform check | `grep -q 'command -v cygpath' scripts/devnet.sh && grep -q 'command -v powershell' scripts/devnet.sh` |
+| 17 | The local devnet command is pure Go and shells out to no interpreter | `! grep -qE 'exec\.Command\("(bash\|sh\|curl\|python3?\|powershell\|cygpath)"' cmd/cairn-local/main.go` |
 
 ## How a new property enters
 

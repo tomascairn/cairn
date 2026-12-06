@@ -1,4 +1,4 @@
-Cairn 0.2.3
+Cairn 0.3.0
 ===========
 
 Cairn is a proof-of-work chain with a block subsidy that never ends. Bitcoin's
@@ -28,15 +28,15 @@ you get this README, the paper in `docs/cairn.pdf`, and the source.
 Requirements
 ------------
 
-Go 1.26.10 or newer, and a shell that provides `bash`, `curl` and `python3` - the
-scripts use all three. On macOS and Linux these are already present. On Windows,
-run the scripts from Git Bash or WSL, not PowerShell. `git` is only needed for the
-clone above.
+Go 1.26.10 or newer. The mining command is a Go program, so it needs nothing else -
+no shell, no `curl`, no `python3`, no Git Bash or WSL on Windows. The verification
+script `scripts/check.sh` additionally wants `bash`; that is only for checking, not
+for mining. `git` is only needed for the clone above.
 
 The first build downloads the module dependencies from the Go module proxy, so it
 needs a network path to that proxy. If the `go: downloading` lines stop advancing,
 your network cannot reach `proxy.golang.org`; set `GOPROXY` to a mirror you can
-reach and run the script again - it keeps a `GOPROXY` already in your environment.
+reach and run the command again - it keeps a `GOPROXY` already in your environment.
 
 Building
 --------
@@ -51,9 +51,12 @@ Two things about this are easy to get wrong, and neither one says anything when
 it fails. The miner does not produce a block unless the node has at least one
 peer, and `--miningaddr` on its own does nothing: `--generate` is what starts it.
 
-So the shortest path is the script:
+So the shortest path is one command:
 
-    scripts/devnet.sh
+    go run ./cmd/cairn-local
+
+It takes the same flags a script would: `-b N` for a target height, `-t SECONDS`
+for a deadline, `--keep` to leave both nodes running.
 
 It starts two nodes on this machine, mines, and prints the height, the difficulty
 at two blocks, and the coins the mining key owns. Seconds, not minutes. Expect it
@@ -68,7 +71,7 @@ A successful run ends in a way you can check by eye:
     peer height NNN (should match the miner)
 
 The two heights are the same number, and `spendable outputs for the mining
-address:` is greater than zero. If instead the script prints `stalled at height`,
+address:` is greater than zero. If instead the command prints `stalled at height`,
 `the miner node never answered`, or a peer height that differs from the miner's,
 something on this machine is in the way - a port already in use, or a node from an
 earlier run still answering - and the logs it names are where to look.

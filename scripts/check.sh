@@ -73,15 +73,15 @@ check "11. a receipt carries its payload and proves" \
 check "12. amounts never pass through float64" \
 	"$GO" test ./cmd/internal/amount -count=1
 grep_check "13. a clean machine mines and agrees on height" \
-	'peer height [0-9]+ \(should match the miner\)' bash scripts/devnet.sh -b 10
+	'peer height [0-9]+ \(should match the miner\)' "$GO" run ./cmd/cairn-local -b 10
 check "14. the tree carries no Chinese text and no Chinese PDF" \
 	"$GO" run ./cmd/treecheck -text -pdfs
 check "15. no build step names a country-specific module mirror" \
 	"$GO" run ./cmd/treecheck -mirrors
 check "16. no build script names the machine it was written on" \
 	"$GO" run ./cmd/treecheck -paths
-check "17. the devnet script guards its Windows-only tools" \
-	sh -c 'grep -q "command -v cygpath" scripts/devnet.sh && grep -q "command -v powershell" scripts/devnet.sh'
+check "17. the local devnet command is Go and shells out to no interpreter" \
+	sh -c '! grep -qE "exec\.Command\(\"(bash|sh|curl|python3?|powershell|cygpath)\"" cmd/cairn-local/main.go'
 
 echo
 echo "PASS $PASS  FAIL $FAIL"

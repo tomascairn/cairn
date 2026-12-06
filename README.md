@@ -1,4 +1,4 @@
-Cairn 0.3.0
+Cairn 0.3.1
 ===========
 
 Cairn is a proof-of-work chain with a block subsidy that never ends. Bitcoin's
@@ -38,14 +38,8 @@ needs a network path to that proxy. If the `go: downloading` lines stop advancin
 your network cannot reach `proxy.golang.org`; set `GOPROXY` to a mirror you can
 reach and run the command again - it keeps a `GOPROXY` already in your environment.
 
-Building
---------
-
-    go build -o cairn .
-    go build -o cairn-anchor ./cmd/cairn-anchor
-
-Mining
-------
+Run the development chain
+-------------------------
 
 Two things about this are easy to get wrong, and neither one says anything when
 it fails. The miner does not produce a block unless the node has at least one
@@ -76,14 +70,23 @@ address:` is greater than zero. If instead the command prints `stalled at height
 something on this machine is in the way - a port already in use, or a node from an
 earlier run still answering - and the logs it names are where to look.
 
-To mine on the live chain instead, make a key and give the node a peer:
+Mine the live chain
+-------------------
 
+The live chain is running. Build the two binaries, make a key, and connect to the
+seed node:
+
+    go build -o cairn .
+    go build -o cairn-anchor ./cmd/cairn-anchor
     ./cairn-anchor keygen -out key.json -net cairn
-    ./cairn --cairn --datadir=~/cairn --generate --miningaddr=<the address above>
+    ./cairn --cairn --datadir=~/cairn --generate --miningaddr=<the address above> \
+        --connect=45.76.195.30:8333
 
-There is no public peer for the live chain. It was re-genesised on 2026-12-03 and
-nothing is mining it yet, so until someone runs a node with `--listen` there is
-nothing to connect to. The development chain is the one to run.
+The seed node is at `45.76.195.30:8333`. The miner produces no block unless it has
+a peer, so connect to the seed - or to any node already on the chain. A machine
+with no public address can still mine: it connects out to the seed and its blocks
+are relayed from there. `keygen` prints the mining address; the key file is what
+spends the coins, so keep it.
 
 Verifying
 ---------

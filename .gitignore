@@ -17,3 +17,4 @@ blockchain/testdbs/
 
 # tooling
 __pycache__/
+/key.json

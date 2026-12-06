@@ -39,8 +39,16 @@ while [ $# -gt 0 ]; do
 	esac
 done
 
-# cygpath -m gives a path both bash and the native binaries understand.
-W=$(cygpath -m "$SRC")
+# The native binaries want a Windows path under MSYS, and the shell wants the
+# MSYS one. On a real POSIX machine the two are the same, and cygpath does not
+# exist, so detect instead of assuming.
+if command -v cygpath >/dev/null 2>&1; then
+	W=$(cygpath -m "$SRC")
+	EXE=.exe
+else
+	W=$SRC
+	EXE=
+fi
 BIN=$SRC/.bin
 MINER_DATA=$W/.dev/devnet/miner
 PEER_DATA=$W/.dev/devnet/peer
@@ -80,17 +88,21 @@ print(json.load(sys.stdin)['result']['$1'])
 say "building"
 # Relative output paths: go is a native binary and does not translate MSYS paths
 # like /d/..., so -o "$BIN/x.exe" would land in a directory literally named /d.
-(cd "$SRC" && "$GO" build -o .bin/cairn.exe . &&
-	"$GO" build -o .bin/pqwallet.exe ./cmd/pqwallet &&
-	"$GO" build -o .bin/cairn-anchor.exe ./cmd/cairn-anchor)
+(cd "$SRC" && "$GO" build -o .bin/cairn"$EXE" . &&
+	"$GO" build -o .bin/pqwallet"$EXE" ./cmd/pqwallet &&
+	"$GO" build -o .bin/cairn-anchor"$EXE" ./cmd/cairn-anchor)
 
 # Every node on this machine, by name. bash's kill does not reliably end a
 # native Windows child here, and a node left over from an earlier run answers
 # on the same ports with an old chain — the script would then report the height
 # of a chain it did not start. This is a dev script; it owns the machine.
 kill_nodes() {
-	powershell -NoProfile -Command \
-		"Stop-Process -Name cairn -Force -ErrorAction SilentlyContinue" >/dev/null 2>&1 || true
+	if command -v powershell >/dev/null 2>&1; then
+		powershell -NoProfile -Command \
+			"Stop-Process -Name cairn -Force -ErrorAction SilentlyContinue" >/dev/null 2>&1 || true
+	else
+		pkill -f "\.bin/cairn" 2>/dev/null || true
+	fi
 	for _ in $(seq 1 40); do
 		curl -s -o /dev/null "http://127.0.0.1:$MINER_RPC/" && sleep 0.2 || return 0
 	done
@@ -106,7 +118,7 @@ mkdir -p "$SRC/.dev/devnet"
 # The key outlives the chain: a fresh chain is worthless, but the seed is the
 # one thing worth not regenerating on every run.
 if [ ! -f "$SRC/.dev/devnet/key.json" ]; then
-	"$BIN/cairn-anchor.exe" keygen -out "$KEY" -net cairntest
+	"$BIN/cairn-anchor$EXE" keygen -out "$KEY" -net cairntest
 fi
 ADDR=$(python3 -c "
 import json
@@ -125,14 +137,14 @@ cleanup() {
 trap cleanup EXIT
 
 say "starting the miner"
-"$BIN/cairn.exe" --cairntest --datadir="$MINER_DATA" \
+"$BIN/cairn$EXE" --cairntest --datadir="$MINER_DATA" \
 	--rpcuser="$RPCUSER" --rpcpass="$RPCPASS" --notls \
 	--listen=127.0.0.1:21101 --rpclisten=127.0.0.1:$MINER_RPC \
 	--miningaddr="$ADDR" >"$LOG/miner.log" 2>&1 &
 MINER_PID=$!
 
 say "starting the peer, which is what lets the miner work"
-"$BIN/cairn.exe" --cairntest --datadir="$PEER_DATA" \
+"$BIN/cairn$EXE" --cairntest --datadir="$PEER_DATA" \
 	--rpcuser="$RPCUSER" --rpcpass="$RPCPASS" --notls \
 	--listen=127.0.0.1:21103 --rpclisten=127.0.0.1:$PEER_RPC \
 	--connect=127.0.0.1:21101 >"$LOG/peer.log" 2>&1 &
@@ -185,7 +197,7 @@ for h in 1 "$HEIGHT"; do
 done
 
 say ""
-COINS=$("$BIN/cairn-anchor.exe" utxos -key "$KEY" -net cairntest \
+COINS=$("$BIN/cairn-anchor$EXE" utxos -key "$KEY" -net cairntest \
 	-rpc 127.0.0.1:$MINER_RPC -user "$RPCUSER" -pass "$RPCPASS" || true)
 COUNT=$(printf '%s\n' "$COINS" | tr -d '\r' | grep -c ' CRN ' || true)
 say "spendable outputs for the mining address: $COUNT"

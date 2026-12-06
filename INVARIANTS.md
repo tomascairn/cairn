@@ -25,6 +25,7 @@ Each row is one property. The command column is what `check.sh` runs.
 | 14 | No file in the tree contains Chinese characters, and the only PDF is the English paper | `go run ./cmd/treecheck -text -pdfs` |
 | 15 | No build step names a country-specific module mirror | `go run ./cmd/treecheck -mirrors` |
 | 16 | No build script names the machine it was written on | `go run ./cmd/treecheck -paths` |
+| 17 | The devnet script guards every Windows-only tool behind a platform check | `grep -q 'command -v cygpath' scripts/devnet.sh && grep -q 'command -v powershell' scripts/devnet.sh` |
 
 ## How a new property enters
 

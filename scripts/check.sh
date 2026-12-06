@@ -80,6 +80,8 @@ check "15. no build step names a country-specific module mirror" \
 	"$GO" run ./cmd/treecheck -mirrors
 check "16. no build script names the machine it was written on" \
 	"$GO" run ./cmd/treecheck -paths
+check "17. the devnet script guards its Windows-only tools" \
+	sh -c 'grep -q "command -v cygpath" scripts/devnet.sh && grep -q "command -v powershell" scripts/devnet.sh'
 
 echo
 echo "PASS $PASS  FAIL $FAIL"

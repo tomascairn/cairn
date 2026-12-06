@@ -1,4 +1,4 @@
-Cairn 0.3.1
+Cairn 0.3.2
 ===========
 
 Cairn is a proof-of-work chain with a block subsidy that never ends. Bitcoin's
@@ -80,9 +80,9 @@ seed node:
     go build -o cairn-anchor ./cmd/cairn-anchor
     ./cairn-anchor keygen -out key.json -net cairn
     ./cairn --cairn --datadir=~/cairn --generate --miningaddr=<the address above> \
-        --connect=45.76.195.30:8333
+        --connect=45.76.195.30:21001
 
-The seed node is at `45.76.195.30:8333`. The miner produces no block unless it has
+The seed node is at `45.76.195.30:21001`. The miner produces no block unless it has
 a peer, so connect to the seed - or to any node already on the chain. A machine
 with no public address can still mine: it connects out to the seed and its blocks
 are relayed from there. `keygen` prints the mining address; the key file is what

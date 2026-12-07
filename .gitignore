@@ -1,4 +1,5 @@
 # build products
+.bin/
 *.exe
 *.exe~
 /cairn

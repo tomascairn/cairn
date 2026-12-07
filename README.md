@@ -16,6 +16,22 @@ fifty coins to a program no key is known for.
 
 Consensus is what this code does. `docs/cairn.pdf` describes it.
 
+Download a binary
+-----------------
+
+You do not need Go to mine. Download the binary for your platform from
+the release page and run it with no installation step:
+
+    cairn-windows-amd64.exe          Windows x64
+    cairn-linux-amd64                Linux x64
+    cairn-anchor-windows-amd64.exe   Windows x64 (key generation)
+    cairn-anchor-linux-amd64         Linux x64 (key generation)
+
+Both binaries are statically linked. Unpack them side by side, run
+`cairn-anchor keygen -out key.json -net cairn`, then start `cairn` as
+shown under "Mine the live chain" below. Building from source is only
+needed if you want to modify the code.
+
 Getting the code
 ----------------
 

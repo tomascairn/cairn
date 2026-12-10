@@ -169,7 +169,8 @@ type config struct {
 	ProxyPass            string        `long:"proxypass" default-mask:"-" description:"Password for proxy server"`
 	ProxyUser            string        `long:"proxyuser" description:"Username for proxy server"`
 	Prune                uint64        `long:"prune" description:"Prune already validated blocks from the database. Must specify a target size in MiB (minimum value of 1536, default value of 0 will disable pruning)"`
-	Cairn                bool          `long:"cairn" description:"Use the Cairn network"`
+	Cairn                bool          `long:"cairn" description:"Use the Cairn network (this is the default; the flag is accepted for clarity)"`
+	Bitcoin              bool          `long:"bitcoin" description:"Use the Bitcoin main network instead of Cairn"`
 	CairnTest            bool          `long:"cairntest" description:"Use the Cairn development network (10 second blocks)"`
 	RegressionTest       bool          `long:"regtest" description:"Use the regression test network"`
 	RejectNonStd         bool          `long:"rejectnonstd" description:"Reject non-standard transactions regardless of the default settings for the active network."`
@@ -573,6 +574,10 @@ func loadConfig() (*config, []string, error) {
 		activeNetParams = &cairnParams
 		cfg.DisableDNSSeed = true
 	}
+	if cfg.Bitcoin {
+		numNets++
+		activeNetParams = &mainNetParams
+	}
 	if cfg.CairnTest {
 		numNets++
 		activeNetParams = &cairnTestParams
@@ -635,10 +640,17 @@ func loadConfig() (*config, []string, error) {
 		)
 		activeNetParams.Params = &chainParams
 	}
+	// Cairn is the default network. Running this binary with no network
+	// flag joins Cairn; Bitcoin's parameters are reachable only through an
+	// explicit --bitcoin, so a double-click can never start a Bitcoin node.
+	if numNets == 0 {
+		activeNetParams = &cairnParams
+		cfg.DisableDNSSeed = true
+	}
 	if numNets > 1 {
-		str := "%s: The testnet, regtest, segnet, signet and simnet " +
-			"params can't be used together -- choose one of the " +
-			"five"
+		str := "%s: The cairn, cairntest, bitcoin, testnet, regtest, " +
+			"signet and simnet params can't be used together -- choose one " +
+			"of them"
 		err := fmt.Errorf(str, funcName)
 		fmt.Fprintln(os.Stderr, err)
 		fmt.Fprintln(os.Stderr, usageMessage)

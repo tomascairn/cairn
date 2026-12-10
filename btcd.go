@@ -65,6 +65,12 @@ func btcdMain(serverChan chan<- *server) error {
 	// Show version at startup.
 	btcdLog.Infof("Version %s", version())
 
+	// Say which chain this process is on, in one line, so a log can never be
+	// mistaken for a Bitcoin node's: name, genesis, and both ports.
+	btcdLog.Infof("Network %s: genesis %v, P2P port %s, RPC port %s",
+		activeNetParams.Name, activeNetParams.GenesisHash,
+		activeNetParams.DefaultPort, activeNetParams.rpcPort)
+
 	// Enable http profiling server if requested.
 	if cfg.Profile != "" {
 		go func() {

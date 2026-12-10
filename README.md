@@ -1,4 +1,4 @@
-Cairn 0.3.3
+Cairn 0.3.4
 ===========
 
 Cairn is a proof-of-work chain with a block subsidy that never ends. Bitcoin's
@@ -31,6 +31,10 @@ Both binaries are statically linked. Unpack them side by side, run
 `cairn-anchor keygen -out key.json -net cairn`, then start `cairn` as
 shown under "Mine the live chain" below. Building from source is only
 needed if you want to modify the code.
+
+The binary is a Cairn node by default: with no network flag it opens port
+21001, prints its genesis hash at startup, and joins this chain. The Bitcoin
+main network is reachable only by asking for it with `--bitcoin`.
 
 Getting the code
 ----------------

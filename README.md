@@ -1,4 +1,4 @@
-Cairn 0.3.4
+Cairn 0.3.5
 ===========
 
 Cairn is a proof-of-work chain with a block subsidy that never ends. Bitcoin's

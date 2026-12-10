@@ -76,3 +76,5 @@ replace github.com/btcsuite/btcd/crypto/mldsa => ./crypto/mldsa
 replace github.com/btcsuite/btcd/txscript/v2 => ./txscript
 
 replace github.com/btcsuite/btcd/address/v2 => ./address
+
+replace github.com/btcsuite/btcd/wire/v2 => ./wire

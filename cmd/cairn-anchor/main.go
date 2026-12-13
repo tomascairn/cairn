@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -78,6 +79,20 @@ type receipt struct {
 	Pending bool `json:"pending,omitempty"`
 }
 
+// rpcFor fills in the RPC port that belongs to the network a command works on,
+// so that -net cairn reaches the live node without also naming a port. btcd
+// puts the RPC listener one above the peer listener.
+func rpcFor(host string, params *chaincfg.Params) string {
+	if host != "" {
+		return host
+	}
+	port, err := strconv.Atoi(params.DefaultPort)
+	if err != nil {
+		return host
+	}
+	return fmt.Sprintf("127.0.0.1:%d", port+1)
+}
+
 func netParams(name string) *chaincfg.Params {
 	switch name {
 	case "cairntest":
@@ -116,13 +131,19 @@ func main() {
 func usage() {
 	fmt.Fprintf(os.Stderr, `cairn-anchor - commit files to the Cairn chain
 
-  keygen  -out key.json [-net cairntest]
-  utxos   -key key.json [-net cairntest] [-rpc host] [-user u] [-pass p]
+  keygen  -out key.json [-net cairn]
+  utxos   -key key.json [-net cairn] [-rpc host] [-user u] [-pass p]
+  scan    -key key.json [-net cairn] [-from N] [-count N] [-set-next]
+          [-rpc host] [-user u] [-pass p]
   anchor  -key key.json -out receipt.json -file a.txt [-file b.txt] ...
-          [-net cairntest] [-rpc host] [-user u] [-pass p]
+          [-net cairn] [-rpc host] [-user u] [-pass p]
   receipt -txid <id> -out receipt.json -file a.txt [-file b.txt] ...
-          [-net cairntest] [-rpc host] [-user u] [-pass p] [-maxscan 2000]
+          [-net cairn] [-rpc host] [-user u] [-pass p] [-maxscan 2000]
   verify  -receipt receipt.json -file a.txt [-rpc host] [-user u] [-pass p]
+
+Every command works on the live chain. Pass -net cairntest for the
+development chain. The RPC address follows the network: port 21002 for
+cairn, 21102 for cairntest.
 `)
 	os.Exit(2)
 }
@@ -132,7 +153,7 @@ func usage() {
 func cmdKeygen(args []string) {
 	fs := flag.NewFlagSet("keygen", flag.ExitOnError)
 	out := fs.String("out", "key.json", "where to write the key file")
-	netName := fs.String("net", "cairntest", "network")
+	netName := fs.String("net", "cairn", "network")
 	fs.Parse(args)
 
 	params := netParams(*netName)
@@ -244,8 +265,8 @@ func scriptsInRange(seed []byte, from, count uint32) map[string]uint32 {
 func cmdUtxos(args []string) {
 	fs := flag.NewFlagSet("utxos", flag.ExitOnError)
 	keyPath := fs.String("key", "key.json", "key file")
-	netName := fs.String("net", "cairntest", "network")
-	rpcHost := fs.String("rpc", "127.0.0.1:21102", "rpc address")
+	netName := fs.String("net", "cairn", "network")
+	rpcHost := fs.String("rpc", "", "rpc address (default: the port for -net)")
 	rpcUser := fs.String("user", "u", "rpc user")
 	rpcPass := fs.String("pass", "p", "rpc password")
 	gap := fs.Uint("gap", defaultGap,
@@ -253,6 +274,7 @@ func cmdUtxos(args []string) {
 	fs.Parse(args)
 
 	params := netParams(*netName)
+	*rpcHost = rpcFor(*rpcHost, params)
 	_, _, err := loadKey(*keyPath, params)
 	if err != nil {
 		fatal(err)
@@ -307,8 +329,8 @@ func cmdAnchor(args []string) {
 	fs := flag.NewFlagSet("anchor", flag.ExitOnError)
 	keyPath := fs.String("key", "key.json", "key file")
 	outPath := fs.String("out", "receipt.json", "receipt file")
-	netName := fs.String("net", "cairntest", "network")
-	rpcHost := fs.String("rpc", "127.0.0.1:21102", "rpc address")
+	netName := fs.String("net", "cairn", "network")
+	rpcHost := fs.String("rpc", "", "rpc address (default: the port for -net)")
 	rpcUser := fs.String("user", "u", "rpc user")
 	rpcPass := fs.String("pass", "p", "rpc password")
 	gap := fs.Uint("gap", defaultGap,
@@ -321,6 +343,7 @@ func cmdAnchor(args []string) {
 		fatal(fmt.Errorf("at least one -file is required"))
 	}
 	params := netParams(*netName)
+	*rpcHost = rpcFor(*rpcHost, params)
 	if _, _, err := loadKey(*keyPath, params); err != nil {
 		fatal(err)
 	}
@@ -528,8 +551,8 @@ func cmdReceipt(args []string) {
 	fs := flag.NewFlagSet("receipt", flag.ExitOnError)
 	txid := fs.String("txid", "", "transaction id that is already in a block")
 	outPath := fs.String("out", "receipt.json", "receipt file")
-	netName := fs.String("net", "cairntest", "network")
-	rpcHost := fs.String("rpc", "127.0.0.1:21102", "rpc address")
+	netName := fs.String("net", "cairn", "network")
+	rpcHost := fs.String("rpc", "", "rpc address (default: the port for -net)")
 	rpcUser := fs.String("user", "u", "rpc user")
 	rpcPass := fs.String("pass", "p", "rpc password")
 	maxScan := fs.Int("maxscan", 2000, "blocks to search back from the tip")
@@ -541,6 +564,7 @@ func cmdReceipt(args []string) {
 		fatal(fmt.Errorf("receipt needs -txid and at least one -file"))
 	}
 	params := netParams(*netName)
+	*rpcHost = rpcFor(*rpcHost, params)
 
 	// The same order and the same leaves anchor used, so the root matches.
 	sort.Strings(files)
@@ -656,8 +680,8 @@ func blockCarriesPayload(c *rpcClient, blockHash, txid string, payload []byte) b
 func cmdScan(args []string) {
 	fs := flag.NewFlagSet("scan", flag.ExitOnError)
 	keyPath := fs.String("key", "key.json", "key file")
-	netName := fs.String("net", "cairntest", "network")
-	rpcHost := fs.String("rpc", "127.0.0.1:21102", "rpc address")
+	netName := fs.String("net", "cairn", "network")
+	rpcHost := fs.String("rpc", "", "rpc address (default: the port for -net)")
 	rpcUser := fs.String("user", "u", "rpc user")
 	rpcPass := fs.String("pass", "p", "rpc password")
 	from := fs.Uint("from", 0, "first index to look at")
@@ -667,6 +691,7 @@ func cmdScan(args []string) {
 	fs.Parse(args)
 
 	params := netParams(*netName)
+	*rpcHost = rpcFor(*rpcHost, params)
 	_, _, err := loadKey(*keyPath, params)
 	if err != nil {
 		fatal(err)

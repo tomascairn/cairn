@@ -1,4 +1,4 @@
-Cairn 0.3.8
+Cairn 0.3.9
 ===========
 
 Cairn is a proof-of-work chain with a block subsidy that never ends. Bitcoin's
@@ -24,8 +24,8 @@ the release page and run it with no installation step:
 
     cairn-windows-amd64.exe          Windows x64
     cairn-linux-amd64                Linux x64
-    cairn-anchor-windows-amd64.exe   Windows x64 (key generation)
-    cairn-anchor-linux-amd64         Linux x64 (key generation)
+    cairn-anchor-windows-amd64.exe   Windows x64 (keys, anchoring)
+    cairn-anchor-linux-amd64         Linux x64 (keys, anchoring)
 
 Both binaries are statically linked. Unpack them side by side, run
 `cairn-anchor keygen -out key.json -net cairn`, then start `cairn` as

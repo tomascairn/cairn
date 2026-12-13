@@ -82,6 +82,13 @@ check "16. no build script names the machine it was written on" \
 	"$GO" run ./cmd/treecheck -paths
 check "17. the local devnet command is Go and shells out to no interpreter" \
 	sh -c '! grep -qE "exec\.Command\(\"(bash|sh|curl|python3?|powershell|cygpath)\"" cmd/cairn-local/main.go'
+# The invariants above say the chain still behaves; these two say the code that
+# implements it still passes its own tests. wire/ is a separate module, so it
+# needs its own run: `go test ./wire` from here fails to resolve the package.
+check "18. the root module's tests pass" \
+	"$GO" test ./...
+check "19. the wire module's tests pass" \
+	sh -c 'cd wire && "$0" test ./...' "$GO"
 
 echo
 echo "PASS $PASS  FAIL $FAIL"

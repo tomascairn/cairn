@@ -9,6 +9,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -148,6 +149,7 @@ type config struct {
 	MaxPeers             int           `long:"maxpeers" description:"Max number of inbound and outbound peers. Must be greater than zero. Outbound slots for the configured peer mode are reserved before inbound capacity is calculated"`
 	MiningScript         string        `long:"miningscript" description:"Hex output script to pay the coinbase to."`
 	MiningAddrs          []string      `long:"miningaddr" description:"Add the specified payment address to the list of addresses to use for generated blocks -- At least one address is required if the generate option is set"`
+	MiningKey            string        `long:"miningkey" description:"Mine to the address in this cairn-anchor key file, instead of passing --miningaddr"`
 	MinRelayTxFee        float64       `long:"minrelaytxfee" description:"The minimum transaction fee in BTC/kB to be considered a non-zero fee."`
 	DisableBanning       bool          `long:"nobanning" description:"Disable banning of misbehaving peers"`
 	NoCFilters           bool          `long:"nocfilters" description:"Disable committed filtering (CF) support"`
@@ -983,6 +985,18 @@ func loadConfig() (*config, []string, error) {
 		return nil, nil, err
 	}
 
+	// A key file can stand in for the address, so a new miner never copies a
+	// long address out of another window: --miningkey=key.json reads it here.
+	if cfg.MiningKey != "" {
+		keyAddr, err := miningAddressFromKey(cfg.MiningKey, activeNetParams.Params)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			fmt.Fprintln(os.Stderr, usageMessage)
+			return nil, nil, err
+		}
+		cfg.MiningAddrs = append(cfg.MiningAddrs, keyAddr)
+	}
+
 	// Check mining addresses are valid and saved parsed versions.
 	cfg.miningAddrs = make([]address.Address, 0, len(cfg.MiningAddrs))
 	for _, strAddr := range cfg.MiningAddrs {
@@ -1017,11 +1031,18 @@ func loadConfig() (*config, []string, error) {
 		cfg.miningScript = script
 	}
 
+	// A first run that names no peers gets the public seed, so that one command
+	// both joins the chain and mines it. --connect or --addpeer overrides this.
+	if activeNetParams.Params.Name == chaincfg.CairnParams.Name &&
+		len(cfg.ConnectPeers) == 0 && len(cfg.AddPeers) == 0 {
+		cfg.AddPeers = append(cfg.AddPeers, defaultCairnSeed)
+	}
+
 	// Ensure there is at least one mining address when the generate flag is
 	// set, unless a raw coinbase script was given instead.
 	if cfg.Generate && len(cfg.MiningAddrs) == 0 && len(cfg.miningScript) == 0 {
 		str := "%s: the generate flag is set, but there are no mining " +
-			"addresses specified "
+			"addresses specified (use --miningaddr or --miningkey) "
 		err := fmt.Errorf(str, funcName)
 		fmt.Fprintln(os.Stderr, err)
 		fmt.Fprintln(os.Stderr, usageMessage)
@@ -1336,4 +1357,34 @@ func btcdLookup(host string) ([]net.IP, error) {
 	}
 
 	return cfg.lookup(host)
+}
+
+// defaultCairnSeed is the peer a first run joins when it was given none of its
+// own. It is a convenience, not a dependency: --connect or --addpeer replaces it,
+// and nothing here is consulted once the node has a peer list.
+const defaultCairnSeed = "45.76.195.30:21001"
+
+// miningAddressFromKey reads the address out of a cairn-anchor key file and
+// checks it belongs to the network this node is running. Only the address is
+// used, and only for the coinbase: the node never reads the seed and never signs.
+func miningAddressFromKey(path string, params *chaincfg.Params) (string, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return "", fmt.Errorf("--miningkey: %v", err)
+	}
+	var kf struct {
+		Address string `json:"address"`
+		Network string `json:"network"`
+	}
+	if err := json.Unmarshal(raw, &kf); err != nil {
+		return "", fmt.Errorf("--miningkey %s: %v", path, err)
+	}
+	if kf.Address == "" {
+		return "", fmt.Errorf("--miningkey %s: no address in the file", path)
+	}
+	if kf.Network != "" && kf.Network != params.Name {
+		return "", fmt.Errorf("--miningkey %s: the key is for %q but this node runs %q",
+			path, kf.Network, params.Name)
+	}
+	return kf.Address, nil
 }

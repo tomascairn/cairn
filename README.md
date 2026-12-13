@@ -1,4 +1,4 @@
-Cairn 0.3.9
+Cairn 0.3.10
 ===========
 
 Cairn is a proof-of-work chain with a block subsidy that never ends. Bitcoin's
@@ -108,20 +108,26 @@ earlier run still answering - and the logs it names are where to look.
 Mine the live chain
 -------------------
 
-The live chain is running. Build the two binaries, make a key, and connect to the
-seed node:
+The live chain is running. With the release binaries it is two commands:
 
-    go build -o cairn .
-    go build -o cairn-anchor ./cmd/cairn-anchor
-    ./cairn-anchor keygen -out key.json -net cairn
-    ./cairn --cairn --datadir=~/cairn --generate --miningaddr=<the address above> \
-        --connect=45.76.195.30:21001
+    cairn-anchor-windows-amd64.exe keygen -out key.json
+    cairn-windows-amd64.exe --miningkey=key.json --generate
 
-The seed node is at `45.76.195.30:21001`. The miner produces no block unless it has
-a peer, so connect to the seed - or to any node already on the chain. A machine
-with no public address can still mine: it connects out to the seed and its blocks
-are relayed from there. `keygen` prints the mining address; the key file is what
-spends the coins, so keep it.
+`--miningkey` reads the mining address out of the key file, so nothing has to be
+copied between windows, and the node joins the seed at `45.76.195.30:21001` by
+itself when no peer was named. `--connect` or `--addpeer` replaces that seed;
+`--miningaddr=<address>` still works if you would rather name the address.
+
+From a source checkout the same thing is:
+
+    go build -o cairn . && go build -o cairn-anchor ./cmd/cairn-anchor
+    ./cairn-anchor keygen -out key.json
+    ./cairn --miningkey=key.json --generate
+
+The miner produces no block unless it has a peer, so a machine that cannot reach
+the seed mines nothing. A machine with no public address can still mine: it
+connects out to the seed and its blocks are relayed from there. The key file is
+what spends the coins, so keep it.
 
 Verifying
 ---------

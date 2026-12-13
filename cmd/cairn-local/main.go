@@ -11,11 +11,11 @@
 // logs "CPU miner started", and then mines nothing at all. The second node
 // exists only to be that peer.
 //
-//   go run ./cmd/cairn-local [-b N] [-t SECONDS] [--keep]
+//	go run ./cmd/cairn-local [-b N] [-t SECONDS] [--keep]
 //
-//   -b N        mine until the chain is at least N blocks tall (default 10)
-//   -t SECONDS  give up after this long (default 180)
-//   --keep      leave both nodes running when the script exits
+//	-b N        mine until the chain is at least N blocks tall (default 10)
+//	-t SECONDS  give up after this long (default 180)
+//	--keep      leave both nodes running when the script exits
 //
 // Expect -b to overshoot: the development chain starts at an easy proof-of-work
 // limit, so the first couple of hundred blocks arrive almost at once and only

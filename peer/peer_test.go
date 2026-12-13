@@ -364,8 +364,8 @@ func TestPeerConnection(t *testing.T) {
 		wantLastPingNonce:   uint64(0),
 		wantLastPingMicros:  int64(0),
 		wantTimeOffset:      int64(0),
-		wantBytesSent:       167, // 143 version + 24 verack
-		wantBytesReceived:   167,
+		wantBytesSent:       169, // 145 version + 24 verack
+		wantBytesReceived:   169,
 		wantWitnessEnabled:  false,
 	}
 	wantStats2 := peerStats{
@@ -379,8 +379,8 @@ func TestPeerConnection(t *testing.T) {
 		wantLastPingNonce:   uint64(0),
 		wantLastPingMicros:  int64(0),
 		wantTimeOffset:      int64(0),
-		wantBytesSent:       167, // 143 version + 24 verack
-		wantBytesReceived:   167,
+		wantBytesSent:       169, // 145 version + 24 verack
+		wantBytesReceived:   169,
 		wantWitnessEnabled:  true,
 	}
 

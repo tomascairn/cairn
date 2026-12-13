@@ -36,6 +36,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -128,15 +129,23 @@ func portOpen(port int) bool {
 	return true
 }
 
-// killNodes ends every node on this machine and waits for the miner's RPC port
-// to fall silent. A node left over from an earlier run answers on the same
-// ports with an old chain, and this program would then report the height of a
-// chain it did not start. This is a dev command; it owns the machine.
+// killNodes ends whatever is holding the development ports and waits for the
+// miner's RPC port to fall silent. A node left over from an earlier run answers
+// on the same ports with an old chain, and this program would then report the
+// height of a chain it did not start.
+//
+// It stops by port, never by image name. The same executable mines the live
+// chain, and a gate that killed every cairn.exe on the machine took the real
+// chain offline the one time it ran next to a miner.
 func killNodes() error {
-	if runtime.GOOS == "windows" {
-		_ = exec.Command("taskkill", "/F", "/IM", "cairn.exe").Run()
-	} else {
-		_ = exec.Command("pkill", "-f", `\.bin/cairn`).Run()
+	for _, pid := range listeningPids() {
+		n, err := strconv.Atoi(pid)
+		if err != nil {
+			continue
+		}
+		if p, err := os.FindProcess(n); err == nil {
+			_ = p.Kill()
+		}
 	}
 	deadline := time.Now().Add(8 * time.Second)
 	for time.Now().Before(deadline) {
@@ -146,6 +155,53 @@ func killNodes() error {
 		time.Sleep(200 * time.Millisecond)
 	}
 	return fmt.Errorf("a node is still answering on 127.0.0.1:%d", minerRPC)
+}
+
+// listeningPids returns the processes listening on a development port, asking
+// the platform's own tools: netstat on Windows, lsof elsewhere. No interpreter
+// in between, so a stranger with the Go toolchain and nothing else can run it.
+func listeningPids() []string {
+	ports := []string{"21101", "21102", "21103", "21104"}
+	seen := make(map[string]bool)
+	var pids []string
+	add := func(pid string) {
+		if pid == "" || pid == "0" || seen[pid] {
+			return
+		}
+		seen[pid] = true
+		pids = append(pids, pid)
+	}
+
+	if runtime.GOOS == "windows" {
+		out, err := exec.Command("netstat", "-ano", "-p", "tcp").Output()
+		if err != nil {
+			return nil
+		}
+		for _, line := range strings.Split(string(out), "\n") {
+			f := strings.Fields(line)
+			if len(f) < 5 || !strings.EqualFold(f[0], "TCP") ||
+				!strings.Contains(strings.ToUpper(line), "LISTENING") {
+				continue
+			}
+			for _, port := range ports {
+				if strings.HasSuffix(f[1], ":"+port) {
+					add(f[len(f)-1])
+					break
+				}
+			}
+		}
+		return pids
+	}
+
+	out, err := exec.Command("lsof", "-t",
+		"-i", "tcp:21101", "-i", "tcp:21102", "-i", "tcp:21103", "-i", "tcp:21104").Output()
+	if err != nil {
+		return nil
+	}
+	for _, pid := range strings.Fields(string(out)) {
+		add(pid)
+	}
+	return pids
 }
 
 // readAddress reads the mining address out of the key file cairn-anchor wrote.

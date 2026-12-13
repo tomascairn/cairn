@@ -133,6 +133,7 @@ type Vin struct {
 // Tx is a transaction as the node reports it.
 type Tx struct {
 	Txid string `json:"txid"`
+	Hex  string `json:"hex"`
 	Vout []Vout `json:"vout"`
 	Vin  []Vin  `json:"vin"`
 }

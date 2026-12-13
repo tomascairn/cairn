@@ -1,4 +1,4 @@
-Cairn 0.3.5
+Cairn 0.3.6
 ===========
 
 Cairn is a proof-of-work chain with a block subsidy that never ends. Bitcoin's
@@ -31,6 +31,21 @@ Both binaries are statically linked. Unpack them side by side, run
 `cairn-anchor keygen -out key.json -net cairn`, then start `cairn` as
 shown under "Mine the live chain" below. Building from source is only
 needed if you want to modify the code.
+
+`cairn-anchor` also commits files to the chain and writes a receipt for
+each commitment. The receipt is written as `pending` the moment the
+transaction is broadcast, so a process that is closed, killed or loses
+its network while waiting still leaves the transaction on chain and a
+record of it on disk. Finish it with
+
+    cairn-anchor receipt -txid <id> -out receipt.json -file <file> -net cairn
+
+which rebuilds the block proof from the chain, and then
+
+    cairn-anchor verify -receipt receipt.json -file <file>
+
+which checks the file against the block header without trusting this
+node, this repository or the tool that produced the receipt.
 
 The binary is a Cairn node by default: with no network flag it opens port
 21001, prints its genesis hash at startup, and joins this chain. The Bitcoin

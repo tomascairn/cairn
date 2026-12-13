@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/btcsuite/btcd/blockchain"
@@ -69,6 +70,12 @@ type receipt struct {
 	TxIndex         int      `json:"tx_index"`
 	TxProof         []string `json:"tx_proof"`
 	BlockMerkleRoot string   `json:"block_merkle_root"`
+
+	// Pending marks a receipt written right after the broadcast, before the
+	// transaction reached a block. Everything except the block proof is
+	// already known at that point, and a reader must not mistake it for a
+	// finished one.
+	Pending bool `json:"pending,omitempty"`
 }
 
 func netParams(name string) *chaincfg.Params {
@@ -95,6 +102,8 @@ func main() {
 		cmdUtxos(os.Args[2:])
 	case "anchor":
 		cmdAnchor(os.Args[2:])
+	case "receipt":
+		cmdReceipt(os.Args[2:])
 	case "scan":
 		cmdScan(os.Args[2:])
 	case "verify":
@@ -111,6 +120,8 @@ func usage() {
   utxos   -key key.json [-net cairntest] [-rpc host] [-user u] [-pass p]
   anchor  -key key.json -out receipt.json -file a.txt [-file b.txt] ...
           [-net cairntest] [-rpc host] [-user u] [-pass p]
+  receipt -txid <id> -out receipt.json -file a.txt [-file b.txt] ...
+          [-net cairntest] [-rpc host] [-user u] [-pass p] [-maxscan 2000]
   verify  -receipt receipt.json -file a.txt [-rpc host] [-user u] [-pass p]
 `)
 	os.Exit(2)
@@ -424,60 +435,28 @@ func cmdAnchor(args []string) {
 		writeJSON(*keyPath, kf)
 		fatal(err)
 	}
-	fmt.Printf("broadcast %s\n", txid)
+	// Write what is already known before waiting. A process that dies between
+	// the broadcast and the block would otherwise leave a spent output and no
+	// receipt, and the transaction cannot be rebuilt after the fact.
+	r := receipt{TxID: txid, TxHex: hexEncode(buf.Bytes()), Pending: true}
+	fillCommitment(&r, params, files, leaves, root, payload)
+	writeJSON(*outPath, r)
+	fmt.Printf("broadcast %s\nreceipt %s (pending)\n", txid, *outPath)
 
 	blockHash, minedAt, err := waitForTx(c, txid, height)
 	if err != nil {
-		fatal(err)
+		fmt.Fprintf(os.Stderr, "%v\n%s is a pending receipt for a transaction that is "+
+			"still broadcast and valid; rebuild it once it is mined with\n"+
+			"  cairn-anchor receipt -txid %s -out %s -file ...\n",
+			err, *outPath, txid, *outPath)
+		os.Exit(1)
 	}
 
 	txIndex, txProof, blockRoot, err := txProofFor(c, blockHash, txid)
 	if err != nil {
 		fatal(err)
 	}
-	proofEnc := make([]string, len(txProof))
-	for i, p := range txProof {
-		if p == nil {
-			proofEnc[i] = ""
-			continue
-		}
-		proofEnc[i] = hexEncode(p)
-	}
-
-	r := receipt{
-		Version:         1,
-		Network:         params.Name,
-		MerkleRoot:      hexEncode(root),
-		TxID:            txid,
-		BlockHeight:     minedAt,
-		BlockHash:       blockHash,
-		OPReturn:        hexEncode(payload),
-		CreatedUnix:     time.Now().Unix(),
-		TxHex:           hexEncode(buf.Bytes()),
-		TxIndex:         txIndex,
-		TxProof:         proofEnc,
-		BlockMerkleRoot: hexEncode(blockRoot),
-	}
-	for i, name := range files {
-		proof, err := merkle.Proof(leaves, i)
-		if err != nil {
-			fatal(err)
-		}
-		enc := make([]string, len(proof))
-		for j, p := range proof {
-			if p == nil {
-				enc[j] = ""
-				continue
-			}
-			enc[j] = hexEncode(p)
-		}
-		r.Files = append(r.Files, fileEntry{
-			Name:   filepath.Base(name),
-			SHA256: hexEncode(leaves[i]),
-			Index:  i,
-			Proof:  enc,
-		})
-	}
+	fillBlock(&r, blockHash, minedAt, txIndex, txProof, blockRoot)
 	writeJSON(*outPath, r)
 
 	// The index was reserved before the broadcast, so the next anchor already
@@ -490,6 +469,166 @@ func cmdAnchor(args []string) {
 
 	fmt.Printf("anchored %d file(s) in block %d\nreceipt %s\nnext index %d\n",
 		len(files), minedAt, *outPath, kf.NextIndex)
+}
+
+// ---------------------------------------------------------------- receipt
+
+// fillCommitment sets everything a receipt can know before the transaction is
+// mined: the network, the file commitments and the root they fold to.
+func fillCommitment(r *receipt, params *chaincfg.Params, files []string,
+	leaves [][]byte, root, payload []byte) {
+
+	r.Version = 1
+	r.Network = params.Name
+	r.MerkleRoot = hexEncode(root)
+	r.OPReturn = hexEncode(payload)
+	r.CreatedUnix = time.Now().Unix()
+	for i, name := range files {
+		proof, err := merkle.Proof(leaves, i)
+		if err != nil {
+			fatal(err)
+		}
+		enc := make([]string, len(proof))
+		for j, p := range proof {
+			if p != nil {
+				enc[j] = hexEncode(p)
+			}
+		}
+		r.Files = append(r.Files, fileEntry{
+			Name:   filepath.Base(name),
+			SHA256: hexEncode(leaves[i]),
+			Index:  i,
+			Proof:  enc,
+		})
+	}
+}
+
+// fillBlock adds the part that only exists once the transaction is in a block.
+func fillBlock(r *receipt, blockHash string, height int32, txIndex int,
+	txProof [][]byte, blockRoot []byte) {
+
+	r.BlockHash = blockHash
+	r.BlockHeight = height
+	r.TxIndex = txIndex
+	enc := make([]string, len(txProof))
+	for i, p := range txProof {
+		if p != nil {
+			enc[i] = hexEncode(p)
+		}
+	}
+	r.TxProof = enc
+	r.BlockMerkleRoot = hexEncode(blockRoot)
+	r.Pending = false
+}
+
+// cmdReceipt rebuilds a receipt for a transaction that is already in a block.
+// anchor writes a pending receipt before it waits; this is how that one gets
+// finished, and how a receipt that was never written gets recovered.
+func cmdReceipt(args []string) {
+	fs := flag.NewFlagSet("receipt", flag.ExitOnError)
+	txid := fs.String("txid", "", "transaction id that is already in a block")
+	outPath := fs.String("out", "receipt.json", "receipt file")
+	netName := fs.String("net", "cairntest", "network")
+	rpcHost := fs.String("rpc", "127.0.0.1:21102", "rpc address")
+	rpcUser := fs.String("user", "u", "rpc user")
+	rpcPass := fs.String("pass", "p", "rpc password")
+	maxScan := fs.Int("maxscan", 2000, "blocks to search back from the tip")
+	var files multiFlag
+	fs.Var(&files, "file", "file that was anchored (repeatable)")
+	fs.Parse(args)
+
+	if *txid == "" || len(files) == 0 {
+		fatal(fmt.Errorf("receipt needs -txid and at least one -file"))
+	}
+	params := netParams(*netName)
+
+	// The same order and the same leaves anchor used, so the root matches.
+	sort.Strings(files)
+	leaves := make([][]byte, len(files))
+	for i, name := range files {
+		data, err := os.ReadFile(name)
+		if err != nil {
+			fatal(err)
+		}
+		leaves[i] = merkle.LeafHash(data)
+	}
+	root := merkle.Root(leaves)
+	payload := commitmentPayload(root)
+
+	c := newRPC(*rpcHost, *rpcUser, *rpcPass)
+	blockHash, height, txHex, err := findTx(c, *txid, int32(*maxScan))
+	if err != nil {
+		fatal(err)
+	}
+
+	// Refuse to describe a transaction that does not commit to these files.
+	// Otherwise the receipt would fold real files to a root the chain never
+	// carries, and each later check would pass on the wrong transaction.
+	if !blockCarriesPayload(c, blockHash, *txid, payload) {
+		fatal(fmt.Errorf("transaction %s does not carry the commitment for these "+
+			"files; one of them differs from what was anchored", *txid))
+	}
+
+	r := receipt{TxID: *txid, TxHex: txHex}
+	fillCommitment(&r, params, files, leaves, root, payload)
+	txIndex, txProof, blockRoot, err := txProofFor(c, blockHash, *txid)
+	if err != nil {
+		fatal(err)
+	}
+	fillBlock(&r, blockHash, height, txIndex, txProof, blockRoot)
+	writeJSON(*outPath, r)
+	fmt.Printf("receipt %s\nblock %d %s\n", *outPath, height, blockHash)
+}
+
+// findTx walks back from the tip for a transaction, returning the block that
+// holds it, its height, and the transaction's serialized bytes.
+func findTx(c *rpcClient, txid string, maxScan int32) (string, int32, string, error) {
+	tip, err := c.BlockCount()
+	if err != nil {
+		return "", 0, "", err
+	}
+	low := tip - maxScan
+	if low < 0 {
+		low = 0
+	}
+	for h := tip; h >= low; h-- {
+		hash, err := c.BlockHash(h)
+		if err != nil {
+			return "", 0, "", err
+		}
+		blk, err := c.BlockVerbose(hash)
+		if err != nil {
+			return "", 0, "", err
+		}
+		for _, tx := range blk.Txs() {
+			if tx.Txid == txid {
+				return hash, h, tx.Hex, nil
+			}
+		}
+	}
+	return "", 0, "", fmt.Errorf("transaction %s is not in the last %d blocks; "+
+		"raise -maxscan", txid, maxScan)
+}
+
+// blockCarriesPayload reports whether txid inside blockHash has an output whose
+// script is exactly the commitment for payload.
+func blockCarriesPayload(c *rpcClient, blockHash, txid string, payload []byte) bool {
+	blk, err := c.BlockVerbose(blockHash)
+	if err != nil {
+		return false
+	}
+	want := expectedOpReturnScript(payload)
+	for _, tx := range blk.Txs() {
+		if tx.Txid != txid {
+			continue
+		}
+		for _, out := range tx.Vout {
+			if strings.EqualFold(out.ScriptPubKey.Hex, want) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // ------------------------------------------------------------------ verify
@@ -605,6 +744,11 @@ func cmdVerify(args []string) {
 	var r receipt
 	if err := json.Unmarshal(raw, &r); err != nil {
 		fatal(err)
+	}
+	if r.Pending {
+		fatal(fmt.Errorf("receipt is pending: %s was broadcast but is not in a block "+
+			"yet; finish it with \"cairn-anchor receipt -txid %s -out %s -file ...\"",
+			r.TxID, r.TxID, *receiptPath))
 	}
 	root, err := hexDecode(r.MerkleRoot)
 	if err != nil {

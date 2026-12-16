@@ -1283,6 +1283,23 @@ func newHashFromStr(hexStr string) *chainhash.Hash {
 	return hash
 }
 
+// CairnStallHeight is the first block at which the stall rule takes part in
+// consensus. From this height on, a block whose timestamp is more than
+// CairnStallTime after its parent may be mined at the proof-of-work limit.
+//
+// The rule exists because LWMA only reads blocks that already exist. A burst
+// of hashrate can lift difficulty by orders of magnitude and then leave; with
+// nobody able to find the next block, no difficulty ever comes back down and
+// the chain freezes for good. Blocks below this height were mined under the
+// LWMA-only rule and must keep validating that way, which is why the rule is
+// pinned to a height rather than switched on in the parameters.
+const CairnStallHeight int32 = 727
+
+// CairnStallTime is how long the chain must sit without a block before the
+// next one may be mined at the minimum difficulty. Two target spacings, the
+// same threshold Bitcoin's test networks use.
+const CairnStallTime = 20 * time.Minute
+
 // CairnParams defines the network parameters for Cairn.
 //
 // It inherits the simulation-network profile (easily mined proof of work, no
@@ -1351,7 +1368,7 @@ var CairnTestParams = func() Params {
 	p.WitnessScriptHashAddrID = 0x2b
 	p.Bech32HRPSegwit = "cairnrt"
 	p.TargetTimePerBlock = 10 * time.Second
-	p.CoinbaseMaturity = 5 // local testing only; the real chain keeps 100
+	p.CoinbaseMaturity = 5       // local testing only; the real chain keeps 100
 	p.ReduceMinDifficulty = true // local testing: recover from a stall
 	p.MinDiffReductionTime = time.Minute
 	p.RelayNonStdTxs = true

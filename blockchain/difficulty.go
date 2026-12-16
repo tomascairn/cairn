@@ -282,6 +282,17 @@ func cairnNextRequiredDifficulty(lastNode HeaderCtx, newBlockTime time.Time,
 		}
 	}
 
+	// From CairnStallHeight on, the emergency floor above is no longer a
+	// test-network rule only: a chain that has sat quiet for CairnStallTime
+	// may mine its next block at the minimum difficulty, whatever the LWMA
+	// window would ask for. See chaincfg.CairnStallHeight for why.
+	if params.CairnRules && lastNode.Height()+1 >= chaincfg.CairnStallHeight {
+		stalled := newBlockTime.Unix() - lastNode.Timestamp()
+		if stalled > int64(chaincfg.CairnStallTime/time.Second) {
+			return params.PowLimitBits, nil
+		}
+	}
+
 	// Walk backwards over the window, collecting timestamps and targets.
 	//
 	// The base target is the mean of the window, not the newest header's

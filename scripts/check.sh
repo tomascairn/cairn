@@ -89,6 +89,8 @@ check "18. the root module's tests pass" \
 	"$GO" test ./...
 check "19. the wire module's tests pass" \
 	sh -c 'cd wire && "$0" test ./...' "$GO"
+check "20. a stalled chain may be mined at the minimum difficulty" \
+	"$GO" test ./blockchain -run TestCairnStallRule -count=1
 
 echo
 echo "PASS $PASS  FAIL $FAIL"

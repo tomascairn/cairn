@@ -118,3 +118,80 @@ func TestCairnDifficultyKeepsRisingWhileTooFast(t *testing.T) {
 		bits = next
 	}
 }
+
+// cairnStallTestChain walks the real retarget function up to height, arriving
+// on the target spacing until fastFrom and at one second per block after it.
+// The fast tail is what a burst of hashrate looks like to LWMA: difficulty
+// climbs and, with nobody left to find the next block, would stay there.
+func cairnStallTestChain(t *testing.T, params *chaincfg.Params, height, fastFrom int32) *lwmaNode {
+	t.Helper()
+	ctx := stubChainCtx{params: params}
+	const start = int64(1_700_000_000)
+	spacing := int64(params.TargetTimePerBlock / time.Second)
+
+	ts := start
+	tip := &lwmaNode{ts: start, bits: params.PowLimitBits, height: 0}
+	for h := int32(1); h <= height; h++ {
+		solve := spacing
+		if h >= fastFrom {
+			solve = 1
+		}
+		ts += solve
+		bits, err := cairnNextRequiredDifficulty(tip, time.Unix(ts, 0), ctx)
+		if err != nil {
+			t.Fatalf("height %d: %v", h, err)
+		}
+		tip = &lwmaNode{ts: ts, bits: bits, height: h, parent: tip}
+	}
+	return tip
+}
+
+// TestCairnStallRule pins the emergency floor added at CairnStallHeight: a
+// chain that has gone quiet for CairnStallTime may mine its next block at the
+// minimum difficulty, but only at or above the fork height, and a block that
+// arrives on time still gets the LWMA answer.
+func TestCairnStallRule(t *testing.T) {
+	params := &chaincfg.CairnParams
+	ctx := stubChainCtx{params: params}
+
+	// The last half window is fast, so difficulty is well above the minimum
+	// by the time the chain reaches the fork height.
+	fastFrom := chaincfg.CairnStallHeight - 1 - int32(cairnDifficultyWindow)/2
+	tip := cairnStallTestChain(t, params, chaincfg.CairnStallHeight-1, fastFrom)
+
+	limit := CompactToBig(params.PowLimitBits)
+	if CompactToBig(tip.Bits()).Cmp(limit) >= 0 {
+		t.Fatalf("chain below the fork did not tighten: bits %08x", tip.Bits())
+	}
+
+	stalled := time.Unix(tip.Timestamp()+int64(chaincfg.CairnStallTime/time.Second)+1, 0)
+
+	// One block below the fork: the rule does not exist, the stalled block
+	// still gets the LWMA difficulty.
+	before, err := cairnNextRequiredDifficulty(tip.parent, stalled, ctx)
+	if err != nil {
+		t.Fatalf("below fork: %v", err)
+	}
+	if before == params.PowLimitBits {
+		t.Fatalf("stall rule applied below the fork height: got %08x", before)
+	}
+
+	// At the fork height, a stalled block may be mined at the minimum.
+	after, err := cairnNextRequiredDifficulty(tip, stalled, ctx)
+	if err != nil {
+		t.Fatalf("at fork: %v", err)
+	}
+	if after != params.PowLimitBits {
+		t.Fatalf("stalled block at fork height: got %08x want %08x",
+			after, params.PowLimitBits)
+	}
+
+	// A block that arrives promptly still gets the LWMA difficulty.
+	onTime, err := cairnNextRequiredDifficulty(tip, time.Unix(tip.Timestamp()+60, 0), ctx)
+	if err != nil {
+		t.Fatalf("on time: %v", err)
+	}
+	if onTime == params.PowLimitBits {
+		t.Fatalf("non-stalled block got the minimum difficulty")
+	}
+}

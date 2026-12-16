@@ -26,6 +26,9 @@ Each row is one property. The command column is what `check.sh` runs.
 | 15 | No build step names a country-specific module mirror | `go run ./cmd/treecheck -mirrors` |
 | 16 | No build script names the machine it was written on | `go run ./cmd/treecheck -paths` |
 | 17 | The local devnet command is pure Go and shells out to no interpreter | `! grep -qE 'exec\.Command\("(bash\|sh\|curl\|python3?\|powershell\|cygpath)"' cmd/cairn-local/main.go` |
+| 18 | The root module's tests pass | `go test ./...` |
+| 19 | The wire module's tests pass | `cd wire && go test ./...` |
+| 20 | A chain that has stalled for more than CairnStallTime can be mined at the minimum difficulty from CairnStallHeight on | `go test ./blockchain -run TestCairnStallRule` |
 
 ## How a new property enters
 

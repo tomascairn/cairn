@@ -29,6 +29,7 @@ Each row is one property. The command column is what `check.sh` runs.
 | 18 | The root module's tests pass | `go test ./...` |
 | 19 | The wire module's tests pass | `cd wire && go test ./...` |
 | 20 | A chain that has stalled for more than CairnStallTime can be mined at the minimum difficulty from CairnStallHeight on | `go test ./blockchain -run TestCairnStallRule` |
+| 21 | The built-in CPU miner recomputes a template's difficulty as its timestamp advances, so the stall rule reaches it | `go test ./mining -run TestCairnTemplateRecalculatesDifficulty` |
 
 ## How a new property enters
 

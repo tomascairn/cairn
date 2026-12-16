@@ -1,4 +1,4 @@
-Cairn 0.3.11
+Cairn 0.3.12
 ===========
 
 Cairn is a proof-of-work chain with a block subsidy that never ends. Bitcoin's
@@ -171,7 +171,7 @@ Every promise above is also a failing command. `scripts/check.sh` runs them all 
 re-derives the genesis, mines a clean chain, checks the subsidy and difficulty
 rules against the reference, asserts no money or byte arithmetic goes through
 `float64`, and scans the tree for text and paths that must not ship. It needs
-only `go` and a shell, and it ends in `PASS 20  FAIL 0`. `INVARIANTS.md` lists
+only `go` and a shell, and it ends in `PASS 21  FAIL 0`. `INVARIANTS.md` lists
 what each check asserts.
 
 License

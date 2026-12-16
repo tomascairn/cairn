@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/btcsuite/btcd/btcutil/v2"
+	"github.com/btcsuite/btcd/chaincfg/v2"
 )
 
 // TestTxFeePrioHeap ensures the priority queue for transaction fees and
@@ -106,5 +107,28 @@ func TestTxFeePrioHeap(t *testing.T) {
 				highest.feePerKB, highest.priority)
 		}
 		highest = prioItem
+	}
+}
+
+// TestCairnTemplateRecalculatesDifficulty pins the refresh the CPU miner does
+// while it searches: UpdateBlockTime rewrites the template's timestamp every
+// second, and on Cairn the required difficulty can change with that timestamp
+// (the stall rule). If the refresh does not recompute Bits the miner keeps
+// hashing a difficulty validation rejects.
+func TestCairnTemplateRecalculatesDifficulty(t *testing.T) {
+	cases := []struct {
+		name   string
+		params *chaincfg.Params
+		want   bool
+	}{
+		{"cairn", &chaincfg.CairnParams, true},
+		{"cairntest", &chaincfg.CairnTestParams, true},
+		{"mainnet", &chaincfg.MainNetParams, false},
+	}
+	for _, tc := range cases {
+		g := &BlkTmplGenerator{chainParams: tc.params}
+		if got := g.recalculatesDifficultyOnTime(); got != tc.want {
+			t.Errorf("%s: recalculatesDifficultyOnTime() = %v, want %v", tc.name, got, tc.want)
+		}
 	}
 }

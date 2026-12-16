@@ -949,8 +949,13 @@ func (g *BlkTmplGenerator) UpdateBlockTime(msgBlock *wire.MsgBlock) error {
 	newTime := medianAdjustedTime(g.chain.BestSnapshot(), g.timeSource)
 	msgBlock.Header.Timestamp = newTime
 
-	// Recalculate the difficulty if running on a network that requires it.
-	if g.chainParams.ReduceMinDifficulty {
+	// Recalculate the difficulty if the network's rule can change it as the
+	// timestamp advances: test networks after a stall, and Cairn, whose stall
+	// rule drops the next block to the minimum difficulty once the parent is
+	// more than CairnStallTime old. The CPU miner calls this every second while
+	// it searches, so without the Cairn case it would keep hashing a difficulty
+	// the chain no longer accepts.
+	if g.recalculatesDifficultyOnTime() {
 		difficulty, err := g.chain.CalcNextRequiredDifficulty(newTime)
 		if err != nil {
 			return err
@@ -959,6 +964,14 @@ func (g *BlkTmplGenerator) UpdateBlockTime(msgBlock *wire.MsgBlock) error {
 	}
 
 	return nil
+}
+
+// recalculatesDifficultyOnTime reports whether a template's required
+// difficulty can change as its timestamp advances: test networks after a
+// stall, and Cairn, whose stall rule drops the next block to the minimum
+// difficulty once its parent is more than CairnStallTime old.
+func (g *BlkTmplGenerator) recalculatesDifficultyOnTime() bool {
+	return g.chainParams.ReduceMinDifficulty || g.chainParams.CairnRules
 }
 
 // UpdateExtraNonce updates the extra nonce in the coinbase script of the passed

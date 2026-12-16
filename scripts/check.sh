@@ -95,7 +95,8 @@ check "21. the built-in miner recomputes difficulty as a template's time advance
 	"$GO" test ./mining -run TestCairnTemplateRecalculatesDifficulty -count=1
 check "22. a block after a stall starts a fresh difficulty window" \
 	"$GO" test ./blockchain -run TestCairnStallWindowResets -count=1
-
+check "23. a first run is given two seeds on two hosts" \
+	"$GO" test . -run TestDefaultCairnSeeds -count=1
 echo
 echo "PASS $PASS  FAIL $FAIL"
 if [ "$FAIL" -ne 0 ]; then

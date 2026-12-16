@@ -1,4 +1,4 @@
-Cairn 0.3.13
+Cairn 0.3.14
 ===========
 
 Cairn is a proof-of-work chain with a block subsidy that never ends. Bitcoin's
@@ -114,8 +114,8 @@ The live chain is running. With the release binaries it is two commands:
     cairn-windows-amd64.exe --miningkey=key.json --generate
 
 `--miningkey` reads the mining address out of the key file, so nothing has to be
-copied between windows, and the node joins the seed at `45.76.195.30:21001` by
-itself when no peer was named. `--connect` or `--addpeer` replaces that seed;
+copied between windows, and the node joins the seeds at `45.76.195.30:21001`
+and `216.36.87.196:21001` by itself when no peer was named. `--connect` or `--addpeer` replaces that seed;
 `--miningaddr=<address>` still works if you would rather name the address.
 
 From a source checkout the same thing is:
@@ -172,7 +172,7 @@ Every promise above is also a failing command. `scripts/check.sh` runs them all 
 re-derives the genesis, mines a clean chain, checks the subsidy and difficulty
 rules against the reference, asserts no money or byte arithmetic goes through
 `float64`, and scans the tree for text and paths that must not ship. It needs
-only `go` and a shell, and it ends in `PASS 22  FAIL 0`. `INVARIANTS.md` lists
+only `go` and a shell, and it ends in `PASS 23  FAIL 0`. `INVARIANTS.md` lists
 what each check asserts.
 
 License

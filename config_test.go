@@ -1,6 +1,7 @@
 package main
 
 import (
+	"net"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -111,5 +112,24 @@ func TestCreateDefaultConfigFile(t *testing.T) {
 
 	if !rpcpassRegexp.Match(content) {
 		t.Error("Could not find rpcpass in generated default config file.")
+	}
+}
+
+// TestDefaultCairnSeeds: a first run is handed two seeds on different hosts, so
+// that one host being unreachable does not leave a newcomer with nowhere to go.
+func TestDefaultCairnSeeds(t *testing.T) {
+	if len(defaultCairnSeeds) < 2 {
+		t.Fatalf("only %d default seed(s)", len(defaultCairnSeeds))
+	}
+	hosts := make(map[string]int)
+	for _, s := range defaultCairnSeeds {
+		host, port, err := net.SplitHostPort(s)
+		if err != nil || host == "" || port == "" {
+			t.Fatalf("seed %q is not host:port", s)
+		}
+		hosts[host]++
+		if hosts[host] > 1 {
+			t.Fatalf("two default seeds share the host %q", host)
+		}
 	}
 }

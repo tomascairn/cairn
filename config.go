@@ -1035,7 +1035,7 @@ func loadConfig() (*config, []string, error) {
 	// both joins the chain and mines it. --connect or --addpeer overrides this.
 	if activeNetParams.Params.Name == chaincfg.CairnParams.Name &&
 		len(cfg.ConnectPeers) == 0 && len(cfg.AddPeers) == 0 {
-		cfg.AddPeers = append(cfg.AddPeers, defaultCairnSeed)
+		cfg.AddPeers = append(cfg.AddPeers, defaultCairnSeeds...)
 	}
 
 	// Ensure there is at least one mining address when the generate flag is
@@ -1359,10 +1359,15 @@ func btcdLookup(host string) ([]net.IP, error) {
 	return cfg.lookup(host)
 }
 
-// defaultCairnSeed is the peer a first run joins when it was given none of its
-// own. It is a convenience, not a dependency: --connect or --addpeer replaces it,
-// and nothing here is consulted once the node has a peer list.
-const defaultCairnSeed = "45.76.195.30:21001"
+// defaultCairnSeeds are the peers a first run joins when it was given none of
+// its own. It is a convenience, not a dependency: --connect or --addpeer
+// replaces them, and nothing here is consulted once the node has a peer list.
+// Two seeds on two providers, so that one host being unreachable does not take
+// the chain with it.
+var defaultCairnSeeds = []string{
+	"45.76.195.30:21001",
+	"216.36.87.196:21001",
+}
 
 // miningAddressFromKey reads the address out of a cairn-anchor key file and
 // checks it belongs to the network this node is running. Only the address is

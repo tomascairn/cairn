@@ -31,6 +31,7 @@ Each row is one property. The command column is what `check.sh` runs.
 | 20 | A chain that has stalled for more than CairnStallTime can be mined at the minimum difficulty from CairnStallHeight on | `go test ./blockchain -run TestCairnStallRule` |
 | 21 | The built-in CPU miner recomputes a template's difficulty as its timestamp advances, so the stall rule reaches it | `go test ./mining -run TestCairnTemplateRecalculatesDifficulty` |
 | 22 | A block mined after a stall starts a fresh difficulty window (from CairnStallResetHeight) | `go test ./blockchain -run TestCairnStallWindowResets` |
+| 23 | A first run is handed two default seeds on different hosts | `go test . -run TestDefaultCairnSeeds` |
 
 ## How a new property enters
 

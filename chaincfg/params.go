@@ -1393,3 +1393,11 @@ func init() {
 	mustRegister(&CairnParams)
 	mustRegister(&CairnTestParams)
 }
+
+// CairnStallResetHeight is the first block whose difficulty is computed from a
+// fresh window when the previous block was mined after a stall. Without it the
+// 90 intervals before the stall - blocks found at the difficulty that caused
+// the stall - are still in the window, so the block after a stall is asked to
+// be as hard as the one nobody could find, and the chain stalls again on every
+// block until the window slides past the spike.
+const CairnStallResetHeight int32 = 728

@@ -88,6 +88,11 @@ of the previous block.
 At 60 s the clamps scale by six. The behaviour is the one already recorded: five
 orders of magnitude of climb to equilibrium, then a 10% band.
 
+Added after the 2026-12-15 stall: a block whose parent is more than 20 minutes old
+may be mined at the difficulty floor (the rule of Bitcoin's test networks), on
+mainnet from height 727; and from height 728 a block that followed a stall starts
+a fresh window, so the difficulty that caused the stall is not averaged back in.
+
 ## Not in the design, deliberately
 
 | Not added | Why |

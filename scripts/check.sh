@@ -93,6 +93,8 @@ check "20. a stalled chain may be mined at the minimum difficulty" \
 	"$GO" test ./blockchain -run TestCairnStallRule -count=1
 check "21. the built-in miner recomputes difficulty as a template's time advances" \
 	"$GO" test ./mining -run TestCairnTemplateRecalculatesDifficulty -count=1
+check "22. a block after a stall starts a fresh difficulty window" \
+	"$GO" test ./blockchain -run TestCairnStallWindowResets -count=1
 
 echo
 echo "PASS $PASS  FAIL $FAIL"

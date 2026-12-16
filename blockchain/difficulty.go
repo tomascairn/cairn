@@ -308,10 +308,21 @@ func cairnNextRequiredDifficulty(lastNode HeaderCtx, newBlockTime time.Time,
 	newestBits := lastNode.Bits()
 	targetSum := new(big.Int)
 	windowTargets := 0
+	resetAtStall := params.CairnRules &&
+		lastNode.Height()+1 >= chaincfg.CairnStallResetHeight
 	for n := lastNode; n != nil && len(timestamps) < cairnDifficultyWindow+1; n = n.Parent() {
 		timestamps = append(timestamps, n.Timestamp())
 		targetSum.Add(targetSum, CompactToBig(n.Bits()))
 		windowTargets++
+
+		// A block that arrived after a stall starts a fresh window: the spike
+		// that made the chain stall is history by then, and averaging it back
+		// in would ask the block after a stall to be as hard as the one nobody
+		// could find. See chaincfg.CairnStallResetHeight.
+		if resetAtStall && n.Parent() != nil &&
+			n.Timestamp()-n.Parent().Timestamp() > int64(chaincfg.CairnStallTime/time.Second) {
+			break
+		}
 	}
 	if len(timestamps) < 2 {
 		return newestBits, nil

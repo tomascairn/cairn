@@ -195,3 +195,42 @@ func TestCairnStallRule(t *testing.T) {
 		t.Fatalf("non-stalled block got the minimum difficulty")
 	}
 }
+
+// TestCairnStallWindowResets: a block mined after a stall restarts the
+// difficulty window, so the spike that caused the stall cannot ask the next
+// block to be as hard as the one nobody could find.
+func TestCairnStallWindowResets(t *testing.T) {
+	params := &chaincfg.CairnParams
+	ctx := stubChainCtx{params: params}
+
+	fastFrom := chaincfg.CairnStallHeight - 1 - int32(cairnDifficultyWindow)/2
+	tip := cairnStallTestChain(t, params, chaincfg.CairnStallHeight-1, fastFrom)
+	if CompactToBig(tip.Bits()).Cmp(CompactToBig(params.PowLimitBits)) >= 0 {
+		t.Fatalf("chain below the fork did not tighten: bits %08x", tip.Bits())
+	}
+
+	// Block 727 follows a stall, so it gets the minimum difficulty.
+	stallTS := tip.Timestamp() + int64(chaincfg.CairnStallTime/time.Second) + 1
+	bits727, err := cairnNextRequiredDifficulty(tip, time.Unix(stallTS, 0), ctx)
+	if err != nil {
+		t.Fatalf("block 727: %v", err)
+	}
+	if bits727 != params.PowLimitBits {
+		t.Fatalf("block 727 after a stall: got %08x want %08x",
+			bits727, params.PowLimitBits)
+	}
+	n727 := &lwmaNode{ts: stallTS, bits: bits727,
+		height: chaincfg.CairnStallHeight, parent: tip}
+
+	// The next block must come back at the minimum difficulty, not at the
+	// difficulty the pre-stall window would ask for.
+	nextTS := stallTS + int64(params.TargetTimePerBlock/time.Second)
+	bits728, err := cairnNextRequiredDifficulty(n727, time.Unix(nextTS, 0), ctx)
+	if err != nil {
+		t.Fatalf("block 728: %v", err)
+	}
+	if bits728 != params.PowLimitBits {
+		t.Fatalf("window did not reset at the stall block: block 728 got %08x want %08x",
+			bits728, params.PowLimitBits)
+	}
+}

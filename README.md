@@ -1,4 +1,4 @@
-Cairn 0.3.12
+Cairn 0.3.13
 ===========
 
 Cairn is a proof-of-work chain with a block subsidy that never ends. Bitcoin's
@@ -142,8 +142,9 @@ recover from a chain that has stopped: if a burst of hashrate lifts difficulty
 and then leaves, no block is found and difficulty never comes back down. From
 block 727 on, a block whose parent is more than 20 minutes old may be mined at
 the minimum difficulty (bits 1d00ffff) - the rule Bitcoin's test networks
-carry. A chain with one laptop left can therefore always find its next block,
-and difficulty falls back as blocks resume.
+carry. A chain with one laptop left can therefore always find its next block.
+A block that arrived after a stall starts a fresh window from block 728 on, so the
+difficulty that caused the stall is not averaged back in.
 
 Verifying
 ---------
@@ -171,7 +172,7 @@ Every promise above is also a failing command. `scripts/check.sh` runs them all 
 re-derives the genesis, mines a clean chain, checks the subsidy and difficulty
 rules against the reference, asserts no money or byte arithmetic goes through
 `float64`, and scans the tree for text and paths that must not ship. It needs
-only `go` and a shell, and it ends in `PASS 21  FAIL 0`. `INVARIANTS.md` lists
+only `go` and a shell, and it ends in `PASS 22  FAIL 0`. `INVARIANTS.md` lists
 what each check asserts.
 
 License

@@ -19,18 +19,19 @@ Consensus is what this code does. `docs/cairn.pdf` describes it.
 Download a binary
 -----------------
 
-You do not need Go to mine. Download the binary for your platform from
-the release page and run it with no installation step:
+You do not need Go to mine. Download the two files for your platform from
+the release page; there is nothing to install:
 
     cairn-windows-amd64.exe          Windows x64
     cairn-linux-amd64                Linux x64
     cairn-anchor-windows-amd64.exe   Windows x64 (keys, anchoring)
     cairn-anchor-linux-amd64         Linux x64 (keys, anchoring)
 
-Both binaries are statically linked. Unpack them side by side, run
-`cairn-anchor keygen -out key.json -net cairn`, then start `cairn` as
-shown under "Mine the live chain" below. Building from source is only
-needed if you want to modify the code.
+All four are single statically linked executables. Put a pair in one folder,
+run `cairn-anchor keygen -out key.json` once to create the key that owns
+what you mine (it prints the address), then start `cairn` with
+`--miningkey=key.json --generate` as shown under "Mine the live chain"
+below. Building from source is only needed if you want to change the code.
 
 `cairn-anchor` also commits files to the chain and writes a receipt for
 each commitment. The receipt is written as `pending` the moment the
@@ -118,6 +119,13 @@ copied between windows, and the node joins the primary seed at `216.36.87.196:21
 and the backup seed at `45.76.195.30:21001` by itself when no peer was named.
 `--connect` or `--addpeer` replaces those seeds;
 `--miningaddr=<address>` still works if you would rather name the address.
+
+Within a second of starting, the log shows `Network cairn: genesis
+00000000e1f3...`, `CPU miner started`, and `New valid peer
+216.36.87.196:21001` (the primary seed). A first run downloads the chain from
+that peer; once the log says it caught up to a block, the miner is working on
+the tip. `keygen` printed the address the coins go to; keep `key.json`, it is
+what spends them.
 
 From a source checkout the same thing is:
 

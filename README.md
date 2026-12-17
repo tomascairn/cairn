@@ -1,4 +1,4 @@
-Cairn 0.3.14
+Cairn 0.3.15
 ===========
 
 Cairn is a proof-of-work chain with a block subsidy that never ends. Bitcoin's
@@ -114,8 +114,9 @@ The live chain is running. With the release binaries it is two commands:
     cairn-windows-amd64.exe --miningkey=key.json --generate
 
 `--miningkey` reads the mining address out of the key file, so nothing has to be
-copied between windows, and the node joins the seeds at `45.76.195.30:21001`
-and `216.36.87.196:21001` by itself when no peer was named. `--connect` or `--addpeer` replaces that seed;
+copied between windows, and the node joins the primary seed at `216.36.87.196:21001`
+and the backup seed at `45.76.195.30:21001` by itself when no peer was named.
+`--connect` or `--addpeer` replaces those seeds;
 `--miningaddr=<address>` still works if you would rather name the address.
 
 From a source checkout the same thing is:

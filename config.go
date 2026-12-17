@@ -1362,11 +1362,11 @@ func btcdLookup(host string) ([]net.IP, error) {
 // defaultCairnSeeds are the peers a first run joins when it was given none of
 // its own. It is a convenience, not a dependency: --connect or --addpeer
 // replaces them, and nothing here is consulted once the node has a peer list.
-// Two seeds on two providers, so that one host being unreachable does not take
-// the chain with it.
+// The first entry is the primary seed; the second is a backup on another
+// provider, so that one host being unreachable does not take the chain with it.
 var defaultCairnSeeds = []string{
-	"45.76.195.30:21001",
 	"216.36.87.196:21001",
+	"45.76.195.30:21001",
 }
 
 // miningAddressFromKey reads the address out of a cairn-anchor key file and

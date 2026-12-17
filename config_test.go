@@ -115,9 +115,13 @@ func TestCreateDefaultConfigFile(t *testing.T) {
 	}
 }
 
-// TestDefaultCairnSeeds: a first run is handed two seeds on different hosts, so
-// that one host being unreachable does not leave a newcomer with nowhere to go.
+// TestDefaultCairnSeeds: a first run is handed two seeds on different hosts,
+// so that one host being unreachable does not leave a newcomer with nowhere to
+// go, and the first of them is the primary one (LisaHost).
 func TestDefaultCairnSeeds(t *testing.T) {
+	if defaultCairnSeeds[0] != "216.36.87.196:21001" {
+		t.Fatalf("primary seed is %q, want the LisaHost seed", defaultCairnSeeds[0])
+	}
 	if len(defaultCairnSeeds) < 2 {
 		t.Fatalf("only %d default seed(s)", len(defaultCairnSeeds))
 	}

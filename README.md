@@ -1,4 +1,4 @@
-Cairn 0.3.15
+Cairn 0.3.16
 ===========
 
 Cairn is a proof-of-work chain with a block subsidy that never ends. Bitcoin's
@@ -137,6 +137,32 @@ The miner produces no block unless it has a peer, so a machine that cannot reach
 the seed mines nothing. A machine with no public address can still mine: it
 connects out to the seed and its blocks are relayed from there. The key file is
 what spends the coins, so keep it.
+
+Mining with a GPU
+-----------------
+
+The built-in miner hashes on the CPU. A GPU can mine the same header through
+stratum: `scripts/stratum_bridge.py` asks the node for a block template and
+speaks stratum v1 to any sha256d miner, and submits the block itself when a
+nonce meets the network target. The coinbase still pays the address the node
+was started with.
+
+Start the node with its RPC server on (it is off when no rpcuser/rpcpass is
+given), then the bridge, then the miner:
+
+    cairn-windows-amd64.exe --miningkey=key.json --generate --rpclisten=127.0.0.1:21002 --rpcuser=u --rpcpass=p --notls
+    python scripts/stratum_bridge.py --user u --pass p
+    ccminer-x64.exe -a sha256d -o stratum+tcp://127.0.0.1:3333 -u x -p x
+
+`stratum_bridge.py` is standard-library Python 3 only. It builds one stratum
+job per block template, sends the coinbase in two halves around an 8-byte
+extranonce, hands out merkle branches when the template carries transactions,
+and broadcasts a fresh job to every connected miner whenever the previous
+block changes.
+
+Tested with ccminer 2.3.1 (tpruvot, `-a sha256d`) on an RTX 4060 Laptop at
+about 1.5 GH/s, and with cpuminer-opt 26.1 as a CPU stratum client. Any
+sha256d stratum miner should do; the bridge does not depend on which one.
 
 Difficulty
 ----------

@@ -15,10 +15,26 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"time"
 )
+
+// httpClient is shared by every request so that the transport keeps its
+// connections to the node alive. A fresh client per call opens (and closes) a
+// TCP connection for every block of a chain walk, which turns a full scan from
+// seconds into a minute. The per-host idle limit has to match the scan's worker
+// pool: at the default of two, six of the eight connections were discarded
+// after every response, and a full scan churned thousands of sockets per run.
+var httpClient = &http.Client{
+	Timeout: 30 * time.Second,
+	Transport: &http.Transport{
+		MaxIdleConns:        32,
+		MaxIdleConnsPerHost: 32,
+		MaxConnsPerHost:     32,
+	},
+}
 
 // Client talks to one node.
 type Client struct {
@@ -53,12 +69,16 @@ func (c *Client) Call(method string, params []any, out any) error {
 	req.SetBasicAuth(c.user, c.pass)
 	req.Header.Set("Content-Type", "application/json")
 
-	client := &http.Client{Timeout: 30 * time.Second}
+	client := httpClient
 	resp, err := client.Do(req)
 	if err != nil {
 		return fmt.Errorf("%s: %w", method, err)
 	}
-	defer resp.Body.Close()
+	raw, err := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if err != nil {
+		return fmt.Errorf("%s: read: %w", method, err)
+	}
 
 	var envelope struct {
 		Result json.RawMessage `json:"result"`
@@ -67,7 +87,7 @@ func (c *Client) Call(method string, params []any, out any) error {
 			Message string `json:"message"`
 		} `json:"error"`
 	}
-	dec := json.NewDecoder(resp.Body)
+	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
 	if err := dec.Decode(&envelope); err != nil {
 		return fmt.Errorf("%s: bad response: %w", method, err)

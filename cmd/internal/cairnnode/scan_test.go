@@ -131,7 +131,7 @@ func TestFindSpendableKeepsAmountsExact(t *testing.T) {
 		"5220" + "1111111111111111111111111111111111111111111111111111111111111111": 7,
 	}
 
-	coins, err := FindSpendable(client, scripts, &params, 2)
+	coins, err := FindSpendable(client, scripts, &params, 2, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +166,7 @@ func TestFindSpendableSkipsImmatureCoinbase(t *testing.T) {
 		"5220" + "1111111111111111111111111111111111111111111111111111111111111111": 0,
 	}
 
-	coins, err := FindSpendable(client, scripts, &params, 2)
+	coins, err := FindSpendable(client, scripts, &params, 2, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -195,7 +195,7 @@ func TestFindSpendableSkipsSpentOutput(t *testing.T) {
 		"5220" + "1111111111111111111111111111111111111111111111111111111111111111": 0,
 	}
 
-	coins, err := FindSpendable(client, scripts, &params, 2)
+	coins, err := FindSpendable(client, scripts, &params, 2, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

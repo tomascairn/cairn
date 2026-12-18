@@ -1,4 +1,4 @@
-Cairn 0.3.16
+Cairn 0.3.17
 ===========
 
 Cairn is a proof-of-work chain with a block subsidy that never ends. Bitcoin's
@@ -47,6 +47,15 @@ which rebuilds the block proof from the chain, and then
 
 which checks the file against the block header without trusting this
 node, this repository or the tool that produced the receipt.
+
+`cairn-anchor send` is the plain transfer the same key can make:
+
+    cairn-anchor send -key key.json -to <address> -amount 1.5
+
+It scans the whole chain for outputs the key owns, takes as many as the
+amount needs (largest first), pays the amount to that address, returns the
+change to the next unused key index, signs every input with both schemes,
+and waits for the block.
 
 The binary is a Cairn node by default: with no network flag it opens port
 21001, prints its genesis hash at startup, and joins this chain. The Bitcoin

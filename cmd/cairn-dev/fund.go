@@ -235,7 +235,7 @@ func cmdFund(args []string) {
 	if err != nil {
 		fatal(err)
 	}
-	spendable, err := cairnnode.FindSpendable(c, byScript, params, height)
+	spendable, err := cairnnode.FindSpendable(c, byScript, params, height, 0)
 	if err != nil {
 		fatal(err)
 	}

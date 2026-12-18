@@ -77,7 +77,7 @@ func carriesPayload(tx *wire.MsgTx, payload []byte) bool {
 func findSpendable(c *rpcClient, scripts map[string]uint32,
 	params *chaincfg.Params, tip int32) ([]cairnnode.Utxo, error) {
 
-	all, err := cairnnode.FindSpendable(c, scripts, params, tip)
+	all, err := cairnnode.FindSpendable(c, scripts, params, tip, 0)
 	if err != nil {
 		return nil, err
 	}

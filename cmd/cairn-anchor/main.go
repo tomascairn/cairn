@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"github.com/btcsuite/btcd/cmd/internal/amount"
 	"github.com/btcsuite/btcd/cmd/internal/cairnnode"
 	"github.com/btcsuite/btcd/cmd/internal/merkle"
 	"os"
@@ -117,6 +118,8 @@ func main() {
 		cmdUtxos(os.Args[2:])
 	case "anchor":
 		cmdAnchor(os.Args[2:])
+	case "send":
+		cmdSend(os.Args[2:])
 	case "receipt":
 		cmdReceipt(os.Args[2:])
 	case "scan":
@@ -136,6 +139,8 @@ func usage() {
   scan    -key key.json [-net cairn] [-from N] [-count N] [-set-next]
           [-rpc host] [-user u] [-pass p]
   anchor  -key key.json -out receipt.json -file a.txt [-file b.txt] ...
+          [-net cairn] [-rpc host] [-user u] [-pass p]
+  send    -key key.json -to <address> -amount 1.5 [-fee 0.0001] [-nowait]
           [-net cairn] [-rpc host] [-user u] [-pass p]
   receipt -txid <id> -out receipt.json -file a.txt [-file b.txt] ...
           [-net cairn] [-rpc host] [-user u] [-pass p] [-maxscan 2000]
@@ -288,7 +293,7 @@ func cmdUtxos(args []string) {
 	if err != nil {
 		fatal(err)
 	}
-	coins, err := cairnnode.FindSpendable(c, owned, params, height)
+	coins, err := cairnnode.FindSpendable(c, owned, params, height, 0)
 	if err != nil {
 		fatal(err)
 	}
@@ -492,6 +497,200 @@ func cmdAnchor(args []string) {
 
 	fmt.Printf("anchored %d file(s) in block %d\nreceipt %s\nnext index %d\n",
 		len(files), minedAt, *outPath, kf.NextIndex)
+}
+
+// -------------------------------------------------------------------- send
+
+// cmdSend pays one address from the key's spendable outputs: one output of the
+// exact amount, change to the next unused key index, and one hybrid signature
+// per input. It takes as many outputs as the amount needs, largest first.
+func cmdSend(args []string) {
+	fs := flag.NewFlagSet("send", flag.ExitOnError)
+	keyPath := fs.String("key", "key.json", "key file")
+	to := fs.String("to", "", "destination address")
+	amountText := fs.String("amount", "", "amount in CRN, e.g. 1.5")
+	feeText := fs.String("fee", "0.0001", "fee in CRN")
+	netName := fs.String("net", "cairn", "network")
+	rpcHost := fs.String("rpc", "", "rpc address (default: the port for -net)")
+	rpcUser := fs.String("user", "u", "rpc user")
+	rpcPass := fs.String("pass", "p", "rpc password")
+	gap := fs.Uint("gap", defaultGap,
+		"indexes to look past the next unused one")
+	fromHeight := fs.Int("from", 0, "lowest block height to scan (0 = all)")
+	dryRun := fs.Bool("dry", false, "print the transaction without sending it")
+	nowait := fs.Bool("nowait", false, "return after the broadcast")
+	fs.Parse(args)
+
+	if *to == "" || *amountText == "" {
+		fatal(fmt.Errorf("-to and -amount are required"))
+	}
+	value, err := amount.Parse(*amountText)
+	if err != nil {
+		fatal(fmt.Errorf("amount: %w", err))
+	}
+	if value <= 0 {
+		fatal(fmt.Errorf("amount must be positive"))
+	}
+	fee, err := amount.Parse(*feeText)
+	if err != nil {
+		fatal(fmt.Errorf("fee: %w", err))
+	}
+	if fee < 0 {
+		fatal(fmt.Errorf("fee must not be negative"))
+	}
+	params := netParams(*netName)
+	*rpcHost = rpcFor(*rpcHost, params)
+	// Decode the destination before anything is spent, so an address for
+	// another network is refused rather than turning into a burn.
+	if _, err := txscript.PayToHybridAddressScript(*to, params.Bech32HRPSegwit); err != nil {
+		fatal(err)
+	}
+	destScript, err := txscript.PayToHybridAddressScript(*to, params.Bech32HRPSegwit)
+	if err != nil {
+		fatal(err)
+	}
+
+	kf, err := loadKeyFile(*keyPath)
+	if err != nil {
+		fatal(err)
+	}
+	seed, err := hex.DecodeString(kf.Seed)
+	if err != nil {
+		fatal(err)
+	}
+	owned, err := ownedScripts(*keyPath, params, uint32(*gap))
+	if err != nil {
+		fatal(err)
+	}
+	c := newRPC(*rpcHost, *rpcUser, *rpcPass)
+	height, err := c.BlockCount()
+	if err != nil {
+		fatal(err)
+	}
+	coins, err := cairnnode.FindSpendable(c, owned, params, height, int32(*fromHeight))
+	if err != nil {
+		fatal(err)
+	}
+	if len(coins) == 0 {
+		fatal(fmt.Errorf("no spendable output for this key at height %d", height))
+	}
+
+	need := value + fee
+	var picked []cairnnode.Utxo
+	var total int64
+	for _, u := range coins {
+		picked = append(picked, u)
+		total += u.Value
+		if total >= need {
+			break
+		}
+	}
+	if total < need {
+		fatal(fmt.Errorf("insufficient funds: have %s CRN, need %s CRN",
+			amount.Format(total), amount.Format(need)))
+	}
+	change := total - need
+
+	tx := wire.NewMsgTx(2)
+	for _, u := range picked {
+		prevHash, err := hexToHash(u.TxID)
+		if err != nil {
+			fatal(err)
+		}
+		tx.AddTxIn(&wire.TxIn{
+			PreviousOutPoint: wire.OutPoint{Hash: prevHash, Index: u.Vout},
+			Sequence:         wire.MaxTxInSequenceNum,
+		})
+	}
+	tx.AddTxOut(wire.NewTxOut(value, destScript))
+
+	var changeKey *cairnwallet.Key
+	changeIndex := kf.NextIndex
+	if change > 0 {
+		changeKey, err = cairnwallet.Derive(seed, changeIndex)
+		if err != nil {
+			fatal(err)
+		}
+		changeScript, err := changeKey.Script()
+		if err != nil {
+			fatal(err)
+		}
+		tx.AddTxOut(wire.NewTxOut(change, changeScript))
+	}
+
+	for i, u := range picked {
+		key, err := cairnwallet.Derive(seed, u.Index)
+		if err != nil {
+			fatal(err)
+		}
+		spendScript, err := key.Script()
+		if err != nil {
+			fatal(err)
+		}
+		if err := cairnwallet.SignHybrid(tx, i, spendScript, u.Value, key); err != nil {
+			fatal(err)
+		}
+		if err := cairnwallet.Verify(tx, i, spendScript, u.Value); err != nil {
+			fatal(fmt.Errorf("signed input %d failed verification: %w", i, err))
+		}
+	}
+
+	var buf bytes.Buffer
+	if err := tx.Serialize(&buf); err != nil {
+		fatal(err)
+	}
+
+	if *dryRun {
+		fmt.Printf("dry run: %d input(s), %d output(s), %d bytes, height %d\n",
+			len(picked), len(tx.TxOut), len(buf.Bytes()), height)
+		for _, u := range picked {
+			fmt.Printf("  in   %s:%d  %s CRN  (index %d)\n",
+				u.TxID, u.Vout, amount.Format(u.Value), u.Index)
+		}
+		fmt.Printf("  out  %s  %s CRN\n", *to, amount.Format(value))
+		if change > 0 {
+			fmt.Printf("  chg  index %d  %s CRN\n", changeIndex, amount.Format(change))
+		}
+		fmt.Printf("  hex  %x\n", buf.Bytes())
+		return
+	}
+
+	// Reserve the change index before broadcasting, the same way anchor does:
+	// a crash after the broadcast must not reuse the program.
+	if change > 0 {
+		kf.NextIndex = changeIndex + 1
+		writeJSON(*keyPath, kf)
+	}
+
+	txid, err := c.SendRawTransaction(buf.Bytes())
+	if err != nil {
+		if change > 0 {
+			kf.NextIndex = changeIndex
+			writeJSON(*keyPath, kf)
+		}
+		fatal(err)
+	}
+	fmt.Printf("broadcast %s\n", txid)
+	fmt.Printf("  paid %s CRN to %s\n", amount.Format(value), *to)
+	if change > 0 {
+		fmt.Printf("  change %s CRN to index %d\n", amount.Format(change), changeIndex)
+	}
+	if *nowait {
+		return
+	}
+
+	_, minedAt, err := waitForTx(c, txid, height)
+	if err != nil {
+		fatal(err)
+	}
+	if change > 0 && changeKey != nil {
+		kf.Address, err = changeKey.Address(params.Bech32HRPSegwit)
+		if err != nil {
+			fatal(err)
+		}
+		writeJSON(*keyPath, kf)
+	}
+	fmt.Printf("mined in block %d\n", minedAt)
 }
 
 // ---------------------------------------------------------------- receipt
@@ -715,7 +914,7 @@ func cmdScan(args []string) {
 	if err != nil {
 		fatal(err)
 	}
-	coins, err := cairnnode.FindSpendable(c, owned, params, height)
+	coins, err := cairnnode.FindSpendable(c, owned, params, height, 0)
 	if err != nil {
 		fatal(err)
 	}

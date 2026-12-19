@@ -1,4 +1,4 @@
-Cairn 0.3.17
+Cairn 0.3.18
 ===========
 
 Cairn is a proof-of-work chain with a block subsidy that never ends. Bitcoin's
@@ -169,9 +169,15 @@ extranonce, hands out merkle branches when the template carries transactions,
 and broadcasts a fresh job to every connected miner whenever the previous
 block changes.
 
+The bridge is the part Cairn ships; the miner is any sha256d stratum client.
 Tested with ccminer 2.3.1 (tpruvot, `-a sha256d`) on an RTX 4060 Laptop at
-about 1.5 GH/s, and with cpuminer-opt 26.1 as a CPU stratum client. Any
-sha256d stratum miner should do; the bridge does not depend on which one.
+about 1.5 GH/s, and with cpuminer-opt 26.1 as a CPU stratum client; cgminer,
+bfgminer (`-S opencl`) and older ccminer builds speak the same protocol.
+
+That ccminer is a CUDA 10 build: it carries kernels for Kepler (GTX 6xx/7xx)
+and later, and runs on newer cards through the driver's PTX JIT. A card older
+than that needs a miner built for its own CUDA version; the bridge does not
+change.
 
 Difficulty
 ----------

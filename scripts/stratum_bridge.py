@@ -255,6 +255,14 @@ def client_thread(conn, addr, state):
                 if j is not None:
                     send({"id": None, "method": "mining.notify",
                           "params": j.notify_params(en1.hex(), True)})
+            elif m == "mining.configure":
+                # BIP310 version rolling is optional; an empty result says the
+                # pool offers no extensions and the miner falls back to plain
+                # notify. Without this some miners never send a share.
+                send({"id": mid, "result": {}, "error": None})
+            elif m in ("mining.suggest_difficulty", "mining.suggest_target"):
+                # A suggestion only; the pool keeps the difficulty it chose.
+                send({"id": mid, "result": True, "error": None})
             elif m == "mining.submit":
                 try:
                     p = msg["params"]
